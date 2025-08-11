@@ -41,5 +41,4 @@ public class Order {
 
   @Column(name = "updated_at", insertable = false)
   private Instant updatedAt;
-
 }
