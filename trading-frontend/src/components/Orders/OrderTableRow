@@ -1,0 +1,21 @@
+import PropTypes from 'prop-types';
+
+const OrderTableRow = (props) => {
+    return (
+        <tr key={props.id}>
+            <td>{props.id}</td><td>{props.ticker}</td><td>{props.price}</td><td>{props.volume}</td><td>{props.side}</td><td>{props.status}</td><td>{props.created}</td><td>{props.updated}</td>
+        </tr>
+    );
+};
+
+TransactionTableRow.propTypes = {
+    id: PropTypes.string.isRequired,
+    ticker: PropTypes.string.isRequired,
+    price: PropTypes.number.isRequired,
+    volume: PropTypes.number.isRequired,
+    side: PropTypes.string.isRequired,
+    status: PropTypes..
+    created: PropTypes.
+};
+
+export default TransactionTableRow;
