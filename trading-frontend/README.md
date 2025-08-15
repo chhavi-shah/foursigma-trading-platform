@@ -28,4 +28,4 @@ A React app for managing and viewing stock trading orders.
 
 ---
 
-Built with React, Vite, and
+Built with React

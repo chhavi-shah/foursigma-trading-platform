@@ -1,4 +1,4 @@
-import logo from '../../assets/4sigma.png';
+import logo from '../../assets/4σ.png';
 import CreateFilter from './CreateFilter';
 import './Header.css';
 
