@@ -11,9 +11,10 @@ public class OrderResponse {
   public String side;
   public Integer statusCode;
   public Instant createdAt;
+  public Instant updatedAt;
 
-  public OrderResponse(Long id, String stockTicker, BigDecimal price, Integer volume, String side, Integer statusCode, Instant createdAt) {
+  public OrderResponse(Long id, String stockTicker, BigDecimal price, Integer volume, String side, Integer statusCode, Instant createdAt, Instant updatedAt) {
     this.id = id; this.stockTicker = stockTicker; this.price = price; this.volume = volume;
-    this.side = side; this.statusCode = statusCode; this.createdAt = createdAt;
+    this.side = side; this.statusCode = statusCode; this.createdAt = createdAt; this.updatedAt = updatedAt;
   }
 }
