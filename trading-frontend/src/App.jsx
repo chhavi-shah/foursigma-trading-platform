@@ -1,39 +1,37 @@
 import { useEffect, useMemo, useState } from "react";
+import { Routes, Route, useNavigate } from "react-router-dom";
 import Header from "./components/NavBar/Header.jsx";
 import { api } from "./api";
 import Order from "./components/Orders/Order.jsx";
 import Analysis from "./components/Analysis/Analysis.jsx";
 
 export default function App() {
-  // data
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
-  // UI state (right panel)
-  const [panel, setPanel] = useState("create");  
   const [panelOpen, setPanelOpen] = useState(true);
 
-  // create form
   const [form, setForm] = useState({ stockTicker: "", side: "BUY", volume: "", price: "" });
 
-  // filter form
   const [flt, setFlt] = useState({
     ticker: "",
-    side: "ANY",       
-    qtyOp: ">=",      
+    side: "ANY",
+    qtyOp: ">=",
     qty: "",
     priceOp: ">=",
     price: "",
-    status: "ANY",      
-    range: "ALL",       
+    status: "ANY",
+    range: "ALL",
   });
 
-  // load orders
+  const navigate = useNavigate();
+
   useEffect(() => {
     (async () => {
       try {
-        setLoading(true); setErr("");
+        setLoading(true);
+        setErr("");
         const data = await api("/api/orders");
         setOrders(data);
       } catch (e) {
@@ -44,7 +42,6 @@ export default function App() {
     })();
   }, []);
 
-  // create
   const canSubmit =
     form.stockTicker && Number(form.volume) > 0 && Number(form.price) > 0 && form.side;
 
@@ -61,14 +58,13 @@ export default function App() {
       const created = await api("/api/orders", { method: "POST", body: JSON.stringify(body) });
       setOrders((p) => [created, ...p]);
       setForm({ stockTicker: "", side: "BUY", volume: "", price: "" });
-      setPanel("filter");
+      navigate("/filter");
       setPanelOpen(true);
     } catch (e) {
       alert(`Failed to create: ${e.message}`);
     }
   }
 
-  // update status
   async function onPatch(id, statusCode) {
     const prev = orders.find((o) => o.id === id)?.statusCode;
     setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode } : o)));
@@ -83,7 +79,6 @@ export default function App() {
     }
   }
 
-  // delete
   async function onDelete(id) {
     const keep = orders;
     setOrders((p) => p.filter((o) => o.id !== id));
@@ -95,7 +90,6 @@ export default function App() {
     }
   }
 
-  // filtering
   const filtered = useMemo(() => {
     const now = Date.now();
     const inRange = (ts) => {
@@ -125,46 +119,63 @@ export default function App() {
   }, [orders, flt]);
 
   const headerOnSelect = (label) => {
-    if (label?.toLowerCase().includes("create")) { setPanel("create"); setPanelOpen(true); }
-    if (label?.toLowerCase().includes("filter")) { setPanel("filter"); setPanelOpen(true); }
-    if (label?.toLowerCase().includes("analysis")) { setPanel("analysis"); setPanelOpen(true); }
+    if (label?.toLowerCase().includes("create")) {
+      setPanelOpen(true);
+      navigate("/create");
+    }
+    if (label?.toLowerCase().includes("filter")) {
+      setPanelOpen(true);
+      navigate("/filter");
+    }
+    if (label?.toLowerCase().includes("analysis")) {
+      setPanelOpen(true);
+      navigate("/analysis");
+    }
   };
 
   return (
-    <>
-      <main className="mx-auto max-w-[1200px] px-5 pb-10 pt-4">
-        <Header 
-          onPanelChange={(type) => {
-            setPanel(type);
-            setPanelOpen(true);
-          }}
-          activePanel={panel}
-        />
-        {panel === "analysis" ? (
-          <Analysis orders={filtered} />
-        ) : (
+    <main className="mx-auto max-w-[1200px] px-5 pb-10 pt-4">
+      <Header onPanelChange={headerOnSelect} />
+      <Routes>
+        <Route path="/create" element={
           <Order
             orders={filtered}
             loading={loading}
             error={err}
-            // actions
             onDelete={onDelete}
             onPatch={onPatch}
-            // right panel state + form
-            panel={panel}
-            setPanel={setPanel}
+            panel="create"
             panelOpen={panelOpen}
             setPanelOpen={setPanelOpen}
             form={form}
             setForm={setForm}
             canSubmit={canSubmit}
             submitCreate={submitCreate}
-            // filter
             flt={flt}
             setFlt={setFlt}
           />
-        )}
-      </main>
-    </>
+        } />
+        <Route path="/filter" element={
+          <Order
+            orders={filtered}
+            loading={loading}
+            error={err}
+            onDelete={onDelete}
+            onPatch={onPatch}
+            panel="filter"
+            panelOpen={panelOpen}
+            setPanelOpen={setPanelOpen}
+            form={form}
+            setForm={setForm}
+            canSubmit={canSubmit}
+            submitCreate={submitCreate}
+            flt={flt}
+            setFlt={setFlt}
+          />
+        } />
+        <Route path="/analysis" element={<Analysis orders={filtered} />} />
+        <Route path="*" element={<div className="text-center pt-10 text-lg">404 – Page Not Found</div>} />
+      </Routes>
+    </main>
   );
 }
