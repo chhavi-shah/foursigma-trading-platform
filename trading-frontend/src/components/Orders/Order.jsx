@@ -7,28 +7,8 @@ export default function Order({
   form, setForm, canSubmit, submitCreate,
   flt, setFlt
 }) {
-  const TopBtn = ({ v, children }) => (
-    <button
-      type="button"
-      onClick={() => { setPanel(v); setPanelOpen(true); }}
-      className={`rounded-xl border px-4 py-2 text-sm font-semibold shadow-sm transition ${
-        panel === v
-          ? "border-transparent bg-cyan-600 text-white hover:bg-cyan-700"
-          : "border-slate-200 bg-slate-100 text-slate-800 hover:bg-slate-200"
-      }`}
-    >
-      {children}
-    </button>
-  );
-
   return (
     <section className="space-y-5">
-      {/* Figma-style top buttons */}
-      <div className=" items-center justify-center gap-3">
-        <TopBtn v="create">Create Order</TopBtn>
-        <TopBtn v="filter">Filter</TopBtn>
-      </div>
-
       {/* main grid: table + right panel */}
       <div className={`grid gap-6 ${panelOpen ? "grid-cols-[1fr_360px]" : "grid-cols-1"}`}>
         {/* center card */}

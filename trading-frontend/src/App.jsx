@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Header from "./components/NavBar/Header.jsx";
 import { api } from "./api";
 import Order from "./components/Orders/Order.jsx";
+import Analysis from "./components/Analysis/Analysis.jsx";
 
 export default function App() {
   // data
@@ -126,32 +127,43 @@ export default function App() {
   const headerOnSelect = (label) => {
     if (label?.toLowerCase().includes("create")) { setPanel("create"); setPanelOpen(true); }
     if (label?.toLowerCase().includes("filter")) { setPanel("filter"); setPanelOpen(true); }
+    if (label?.toLowerCase().includes("analysis")) { setPanel("analysis"); setPanelOpen(true); }
   };
 
   return (
     <>
       <main className="mx-auto max-w-[1200px] px-5 pb-10 pt-4">
-        <Header />
-        <Order
-          orders={filtered}
-          loading={loading}
-          error={err}
-          // actions
-          onDelete={onDelete}
-          onPatch={onPatch}
-          // right panel state + form
-          panel={panel}
-          setPanel={setPanel}
-          panelOpen={panelOpen}
-          setPanelOpen={setPanelOpen}
-          form={form}
-          setForm={setForm}
-          canSubmit={canSubmit}
-          submitCreate={submitCreate}
-          // filter
-          flt={flt}
-          setFlt={setFlt}
+        <Header 
+          onPanelChange={(type) => {
+            setPanel(type);
+            setPanelOpen(true);
+          }}
+          activePanel={panel}
         />
+        {panel === "analysis" ? (
+          <Analysis orders={filtered} />
+        ) : (
+          <Order
+            orders={filtered}
+            loading={loading}
+            error={err}
+            // actions
+            onDelete={onDelete}
+            onPatch={onPatch}
+            // right panel state + form
+            panel={panel}
+            setPanel={setPanel}
+            panelOpen={panelOpen}
+            setPanelOpen={setPanelOpen}
+            form={form}
+            setForm={setForm}
+            canSubmit={canSubmit}
+            submitCreate={submitCreate}
+            // filter
+            flt={flt}
+            setFlt={setFlt}
+          />
+        )}
       </main>
     </>
   );
