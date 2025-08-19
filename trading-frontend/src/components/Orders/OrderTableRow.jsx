@@ -1,5 +1,5 @@
 import StatusBadge from "./StatusBadge";
-import { Trash2, Upload, RefreshCw } from "lucide-react";
+import { Trash2, RefreshCw } from "lucide-react";
 
 export default function OrderTableRow({ orders, onDelete, onPatch }) {
   if (!orders.length) {
@@ -43,22 +43,23 @@ export default function OrderTableRow({ orders, onDelete, onPatch }) {
           <div className="col-span-12 flex justify-end gap-2 mt-2">
             <button
               className="btn"
-              title="Mark Filled"
-              onClick={() => onPatch(o.id, 1)}
-            >
-              <Upload size={16} />
-            </button>
-            <button
-              className="btn"
-              title="Cancel"
-              onClick={() => onPatch(o.id, 2)}
+              title="Complete"
+              onClick={() => {
+                if (o.statusCode === 0) {
+                  onPatch(o.id, 1);
+                }
+              }}
             >
               <RefreshCw size={16} />
             </button>
             <button
               className="btn"
-              title="Delete"
-              onClick={() => onDelete(o.id)}
+              title="Cancel"
+              onClick={() => {
+                if (o.statusCode === 0) {
+                  onPatch(o.id, 2);
+                }
+              }}
             >
               <Trash2 size={16} />
             </button>
