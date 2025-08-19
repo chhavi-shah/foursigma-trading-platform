@@ -2,7 +2,7 @@ import { AgGridReact } from 'ag-grid-react';
 import 'ag-grid-community/styles/ag-grid.css';
 import 'ag-grid-community/styles/ag-theme-alpine.css';
 import { useMemo } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, LineChart, CartesianGrid, YAxis, XAxis, Line } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, LineChart, CartesianGrid, YAxis, XAxis, Line, Label } from 'recharts';
 
 export default function Analysis({ orders }) {
   // AG Grid configuration
@@ -127,13 +127,23 @@ export default function Analysis({ orders }) {
       <div className="card p-4">
         <h2 className="text-2xl font-extrabold">Price Trends</h2>
         <div className="w-full" style={{ height: "400px" }}>
-        <ResponsiveContainer width="100%" height={400}>
-        <LineChart data={lineChartData}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="date" />
-          <YAxis />
+        <ResponsiveContainer width="100%" height={400} dx={50}>
+        <LineChart data={lineChartData}  margin={{ top: 20, right: 30, bottom: 50, left: 50 }}>
+          <CartesianGrid strokeDasharray="3 3" dx={20}/>
+          <XAxis dataKey="date" label={{
+            value: "Month/Year",  
+            position: "bottom",   
+            fontSize: 20,        
+          }}/>
+          <YAxis label={{
+            value: "Price ($)",  
+            angle: -90,          
+            position: "left",    
+            offset: 10,         
+            fontSize: 20,        
+          }} />
           <Tooltip />
-          <Legend />
+          <Legend verticalAlign="top" align="right"/>
           {tickers.map((ticker, index) => (
             <Line
               key={ticker}
