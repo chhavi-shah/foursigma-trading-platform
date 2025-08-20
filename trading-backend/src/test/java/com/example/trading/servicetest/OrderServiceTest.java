@@ -73,7 +73,7 @@ class OrderServiceTest {
         assertEquals("AAPL", o.getStockTicker());
         assertEquals(BigDecimal.valueOf(100.0), o.getPrice());
         assertEquals(10, o.getVolume());
-        assertEquals(Side.BUY, o.getBuyOrSell());
+        assertEquals(Side.BUY, o.getSide());
         assertEquals(0, o.getStatusCode());
         assertSame(savedOrder, result);
     }
