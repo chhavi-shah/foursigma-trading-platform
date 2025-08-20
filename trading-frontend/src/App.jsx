@@ -9,6 +9,7 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [formError, setFormError] = useState("");
 
   const [panelOpen, setPanelOpen] = useState(true);
 
@@ -48,6 +49,7 @@ export default function App() {
   async function submitCreate(e) {
     e.preventDefault();
     if (!canSubmit) return;
+    setFormError("");
     try {
       const body = {
         stockTicker: form.stockTicker.toUpperCase(),
@@ -61,7 +63,11 @@ export default function App() {
       navigate("/filter");
       setPanelOpen(true);
     } catch (e) {
-      alert(`Failed to create: ${e.message}`);
+      const msg =
+        e?.response?.data?.message ||
+        e?.message ||
+        "Failed to create order.";
+      setFormError(msg);
     }
   }
 
@@ -154,6 +160,7 @@ export default function App() {
             submitCreate={submitCreate}
             flt={flt}
             setFlt={setFlt}
+            formError={formError}
           />
         } />
         <Route path="/filter" element={

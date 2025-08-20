@@ -5,7 +5,8 @@ export default function Order({
   onDelete, onPatch,
   panel, setPanel, panelOpen, setPanelOpen,
   form, setForm, canSubmit, submitCreate,
-  flt, setFlt
+  flt, setFlt,
+  formError
 }) {
   return (
     <section className="space-y-5">
@@ -92,6 +93,7 @@ export default function Order({
                 >
                   Submit
                 </button>
+                {formError && <div className="text-red-600 text-sm mt-2">{formError}</div>}
               </form>
             ) : (
               <form className="grid gap-3" onSubmit={(e) => e.preventDefault()}>
