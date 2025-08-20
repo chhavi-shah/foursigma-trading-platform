@@ -30,7 +30,7 @@ public class Order {
   @Setter
   @Enumerated(EnumType.STRING)
   @Column(name = "buy_or_sell", nullable = false, length = 4)
-  private Side buyOrSell;
+  private Side side;
 
   @Setter
   @Column(name = "status_code", nullable = false)
