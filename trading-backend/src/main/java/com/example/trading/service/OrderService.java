@@ -27,13 +27,20 @@ public class OrderService {
 
   @Transactional
   public Order create(CreateOrderRequest req) {
-    Order o = new Order();
-    o.setStockTicker(req.stockTicker);
-    o.setPrice(req.price);
-    o.setVolume(req.volume);
-    o.setBuyOrSell(Side.valueOf(req.side.toUpperCase()));
-    o.setStatusCode(0);
-    return repo.save(o);
+      // If it's a SELL order, check if a BUY order exists for this stock
+      if ("SELL".equalsIgnoreCase(req.side)) {
+          boolean hasBuyOrder = repo.existsByStockTickerAndBuyOrSell(req.stockTicker, Side.BUY);
+          if (!hasBuyOrder) {
+              throw new IllegalArgumentException("You cannot sell a stock you do not own.");
+          }
+      }
+      Order o = new Order();
+      o.setStockTicker(req.stockTicker);
+      o.setPrice(req.price);
+      o.setVolume(req.volume);
+      o.setBuyOrSell(Side.valueOf(req.side.toUpperCase()));
+      o.setStatusCode(0);
+      return repo.save(o);
   }
 
   @Transactional
