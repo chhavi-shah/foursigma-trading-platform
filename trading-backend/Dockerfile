@@ -1,6 +1,6 @@
 FROM amazoncorretto:21
 
-ADD trading-backend-0.0.1-SNAPSHOT.jar app.jar
+ADD target/trading-backend-0.0.1-SNAPSHOT.jar app.jar
 
 EXPOSE 8080
 
