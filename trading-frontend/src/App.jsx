@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Routes, Route, useNavigate } from "react-router-dom";
+import { Routes, Route, useNavigate, Navigate } from "react-router-dom";
 import Header from "./components/NavBar/Header.jsx";
 import { api } from "./api";
 import Order from "./components/Orders/Order.jsx";
@@ -137,6 +137,7 @@ export default function App() {
     <main className="mx-auto max-w-[1200px] px-5 pb-10 pt-4">
       <Header onPanelChange={headerOnSelect} />
       <Routes>
+        <Route path="/" element={<Navigate to="/filter" />} />
         <Route path="/create" element={
           <Order
             orders={filtered}
