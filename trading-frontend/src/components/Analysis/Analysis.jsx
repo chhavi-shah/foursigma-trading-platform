@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Routes, Route, useNavigate } from "react-router-dom";
-import { AgGridReact } from 'ag-grid-react';
-import 'ag-grid-community/styles/ag-grid.css';
-import 'ag-grid-community/styles/ag-theme-alpine.css';
+import { AgGridReact } from "ag-grid-react";
+import "ag-grid-community/styles/ag-grid.css";
+import "ag-grid-community/styles/ag-theme-alpine.css";
 import {
   PieChart,
   Pie,
@@ -17,7 +16,6 @@ import {
   Line,
 } from "recharts";
 
-// Colors for different stocks in charts
 const COLORS = [
   "#0088FE",
   "#00C49F",
@@ -29,31 +27,58 @@ const COLORS = [
 ];
 
 export default function Analysis({ orders }) {
-  // AG Grid configuration
-  const columnDefs = useMemo(() => [
-    { 
-      field: 'stockTicker', 
-      headerName: 'Stock',
-      valueFormatter: params => params.value.toUpperCase()
-    },
-    { field: 'price', headerName: 'Price', valueFormatter: params => Number(params.value).toFixed(2) },
-    { field: 'volume', headerName: 'Volume' },
-    { field: 'side', headerName: 'Side' },
-    { field: 'statusCode', headerName: 'Status' },
-    { 
-      field: 'createdAt', 
-      headerName: 'Created At',
-      valueFormatter: params => new Date(params.value).toLocaleString()
+  const [historicalData, setHistoricalData] = useState([]);
+
+  // fetch market historical data
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const res = await fetch("/api/market/historical-data");
+        const json = await res.json();
+        setHistoricalData(json);
+      } catch (err) {
+        console.error("Failed to fetch historical data", err);
+      }
     }
-  ], []);
+    fetchData();
+  }, []);
 
-  const defaultColDef = useMemo(() => ({
-    sortable: true,
-    filter: true,
-    resizable: true,
-  }), []);
+  // AG Grid columns
+  const columnDefs = useMemo(
+    () => [
+      {
+        field: "stockTicker",
+        headerName: "Stock",
+        valueFormatter: (params) => params.value.toUpperCase(),
+      },
+      {
+        field: "price",
+        headerName: "Price",
+        valueFormatter: (params) => Number(params.value).toFixed(2),
+      },
+      { field: "volume", headerName: "Volume" },
+      { field: "side", headerName: "Side" },
+      { field: "statusCode", headerName: "Status" },
+      {
+        field: "createdAt",
+        headerName: "Created At",
+        valueFormatter: (params) =>
+          new Date(params.value).toLocaleString(),
+      },
+    ],
+    []
+  );
 
-  // Prepare data for pie chart
+  const defaultColDef = useMemo(
+    () => ({
+      sortable: true,
+      filter: true,
+      resizable: true,
+    }),
+    []
+  );
+
+  // Pie chart data
   const pieChartData = useMemo(() => {
     const stockCounts = orders.reduce((acc, order) => {
       const ticker = order.stockTicker.toUpperCase();
@@ -63,42 +88,47 @@ export default function Analysis({ orders }) {
 
     return Object.entries(stockCounts).map(([name, value]) => ({
       name,
-      value
+      value,
     }));
   }, [orders]);
 
-  const lineChartData = useMemo(() => {
-    const monthlyDataMap = {};
+  // Line chart data
+  const { chartData, tickers, xTicks } = useMemo(() => {
+    if (!historicalData.length) return { chartData: [], tickers: [], xTicks: [] };
 
-    orders.forEach((order) => {
-      const date = new Date(order.createdAt).toLocaleDateString("en-US", {
-        month: "2-digit",
-        year: "numeric",
-      }); // Format: MM/YYYY
-
-      if (!monthlyDataMap[date]) {
-        monthlyDataMap[date] = { date };
-      }
-
-      // Store the latest price per stock for the month
-      monthlyDataMap[date][order.stockTicker] = order.price;
+    // Group data by timestamp
+    const grouped = {};
+    historicalData.forEach((entry) => {
+      const ts = entry.timeStamp; // "20:38:25"
+      const symbol = entry.symbol.toUpperCase();
+      if (!grouped[ts]) grouped[ts] = { timeStamp: ts };
+      grouped[ts][symbol] = entry.price;
     });
 
-    // Convert the map to an array and sort by date
-    const sortedData = Object.values(monthlyDataMap).sort(
-      (a, b) => new Date("01/" + a.date) - new Date("01/" + b.date)
+    // Sort by HH:mm:ss
+    const sorted = Object.values(grouped).sort((a, b) => {
+      const toSeconds = (t) => {
+        const [h, m, s] = t.split(":").map(Number);
+        return h * 3600 + m * 60 + s;
+      };
+      return toSeconds(a.timeStamp) - toSeconds(b.timeStamp);
+    });
+
+    // Unique ticker list
+    const tickers = Array.from(
+      new Set(historicalData.map((d) => d.symbol.toUpperCase()))
     );
 
-    return sortedData;
-  }, [orders]);
+    // Pick ~20 evenly spaced ticks
+    const step = Math.max(1, Math.floor(sorted.length / 20));
+    const xTicks = sorted
+      .filter((_, i) => i % step === 0)
+      .map((d) => d.timeStamp);
 
-  // Dynamically extract unique stock tickers
-  const tickers = useMemo(() => {
-    const uniqueTickers = new Set(orders.map((order) => order.stockTicker));
-    return Array.from(uniqueTickers);
-  }, [orders]);
+    return { chartData: sorted, tickers, xTicks };
+  }, [historicalData]);
 
-  if (!orders.length) {
+  if (!orders.length && !historicalData.length) {
     return (
       <div className="card p-8 text-center text-sm text-zinc-500">
         No orders yet. Create one on the right →
@@ -121,10 +151,15 @@ export default function Analysis({ orders }) {
                 cx="50%"
                 cy="50%"
                 outerRadius={150}
-                label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                label={({ name, percent }) =>
+                  `${name} (${(percent * 100).toFixed(0)}%)`
+                }
               >
                 {pieChartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={COLORS[index % COLORS.length]}
+                  />
                 ))}
               </Pie>
               <Tooltip />
@@ -151,20 +186,21 @@ export default function Analysis({ orders }) {
 
       {/* Line Chart Card */}
       <div className="card p-4">
-        <h2 className="text-2xl font-extrabold">Price Trends</h2>
+        <h2 className="text-2xl font-extrabold">Price Trends (Live Historical)</h2>
         <div className="w-full" style={{ height: "400px" }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
-              data={lineChartData}
+              data={chartData}
               margin={{ top: 20, right: 30, bottom: 50, left: 50 }}
             >
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis
-                dataKey="date"
+                dataKey="timeStamp"
+                ticks={xTicks}
                 label={{
-                  value: "Month/Year",
+                  value: "Time",
                   position: "bottom",
-                  fontSize: 20,
+                  fontSize: 16,
                 }}
               />
               <YAxis
@@ -173,7 +209,7 @@ export default function Analysis({ orders }) {
                   angle: -90,
                   position: "left",
                   offset: 10,
-                  fontSize: 20,
+                  fontSize: 16,
                 }}
               />
               <Tooltip />
@@ -184,7 +220,8 @@ export default function Analysis({ orders }) {
                   type="monotone"
                   dataKey={ticker}
                   stroke={COLORS[index % COLORS.length]}
-                  activeDot={{ r: 6 }}
+                  dot={false}
+                  activeDot={{ r: 5 }}
                 />
               ))}
             </LineChart>
