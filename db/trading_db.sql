@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS `orders` (
   KEY `idx_ticker` (`stock_ticker`),
   KEY `idx_status` (`status_code`),
   CONSTRAINT `orders_chk_1` CHECK ((`volume` > 0))
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+);
 
 -- Dumping data for table `orders`
 LOCK TABLES `orders` WRITE;
