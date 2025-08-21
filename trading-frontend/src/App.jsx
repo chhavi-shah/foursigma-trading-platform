@@ -9,10 +9,11 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [formError, setFormError] = useState("");
 
   const [panelOpen, setPanelOpen] = useState(true);
 
-  const [form, setForm] = useState({ stockTicker: "", side: "BUY", volume: "", price: "" });
+  const [form, setForm] = useState({ stockTicker: "", side: "BUY", volume: "" });
 
   const [flt, setFlt] = useState({
     ticker: "",
@@ -33,7 +34,12 @@ export default function App() {
         setLoading(true);
         setErr("");
         const data = await api("/api/orders");
-        setOrders(data);
+        // Ensure all stock tickers are capitalized
+        const capitalizedData = data.map(order => ({
+          ...order,
+          stockTicker: order.stockTicker.toUpperCase()
+        }));
+        setOrders(capitalizedData);
       } catch (e) {
         setErr(e.message);
       } finally {
@@ -43,39 +49,47 @@ export default function App() {
   }, []);
 
   const canSubmit =
-    form.stockTicker && Number(form.volume) > 0 && Number(form.price) > 0 && form.side;
+    form.stockTicker && Number(form.volume) > 0 && form.side;
 
   async function submitCreate(e) {
     e.preventDefault();
     if (!canSubmit) return;
+    setFormError("");
     try {
       const body = {
         stockTicker: form.stockTicker.toUpperCase(),
-        price: Number(form.price),
         volume: Number(form.volume),
         side: form.side,
       };
       const created = await api("/api/orders", { method: "POST", body: JSON.stringify(body) });
       setOrders((p) => [created, ...p]);
-      setForm({ stockTicker: "", side: "BUY", volume: "", price: "" });
+      setForm({ stockTicker: "", side: "BUY", volume: "" });
       navigate("/filter");
       setPanelOpen(true);
     } catch (e) {
-      alert(`Failed to create: ${e.message}`);
+      const msg =
+        e?.response?.data?.message ||
+        e?.message ||
+        "Failed to create order.";
+      setFormError(msg);
     }
   }
 
   async function onPatch(id, statusCode) {
     const prev = orders.find((o) => o.id === id)?.statusCode;
-    setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode } : o)));
+    setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode } : o))); // Optimistic update
     try {
-      await api(`/api/orders/${id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ statusCode }),
-      });
+        await api(`/api/orders/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ statusCode }),
+        });
+
+        // Fetch the updated order from the backend
+        const updatedOrder = await api(`/api/orders/${id}`);
+        setOrders((p) => p.map((o) => (o.id === id ? updatedOrder : o))); // Update the state with the latest data
     } catch (e) {
-      setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode: prev } : o)));
-      alert(`Failed to update: ${e.message}`);
+        setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode: prev } : o))); // Revert on error
+        alert(`Failed to update: ${e.message}`);
     }
   }
 
@@ -83,10 +97,10 @@ export default function App() {
     const keep = orders;
     setOrders((p) => p.filter((o) => o.id !== id));
     try {
-      await api(`/api/orders/${id}`, { method: "DELETE" });
+        await api(`/api/orders/${id}`, { method: "DELETE" });
     } catch (e) {
-      setOrders(keep);
-      alert(`Failed to delete: ${e.message}`);
+        setOrders(keep);
+        alert(`Failed to delete: ${e.message}`);
     }
   }
 
@@ -154,6 +168,7 @@ export default function App() {
             submitCreate={submitCreate}
             flt={flt}
             setFlt={setFlt}
+            formError={formError}
           />
         } />
         <Route path="/filter" element={
@@ -174,7 +189,19 @@ export default function App() {
             setFlt={setFlt}
           />
         } />
-        <Route path="/analysis" element={<Analysis orders={filtered} />} />
+        <Route
+          path="/analysis"
+          element={
+            <Analysis
+              orders={filtered}
+              flt={flt}
+              setFlt={setFlt}
+              panelOpen={panelOpen}
+              setPanelOpen={setPanelOpen}
+            />
+          }
+        />
+
         <Route path="*" element={<div className="text-center pt-10 text-lg">404 – Page Not Found</div>} />
       </Routes>
     </main>

@@ -5,7 +5,8 @@ export default function Order({
   onDelete, onPatch,
   panel, setPanel, panelOpen, setPanelOpen,
   form, setForm, canSubmit, submitCreate,
-  flt, setFlt
+  flt, setFlt,
+  formError
 }) {
   return (
     <section className="space-y-5">
@@ -73,25 +74,13 @@ export default function Order({
                   />
                 </label>
 
-                <label className="grid gap-1">
-                  <span className="text-xs text-slate-500">Price</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
-                    placeholder="195.50"
-                    value={form.price}
-                    onChange={(e) => setForm((s) => ({ ...s, price: e.target.value }))}
-                  />
-                </label>
-
                 <button
                   className="mt-1 rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white shadow-sm hover:bg-cyan-700 disabled:opacity-50"
                   disabled={!canSubmit}
                 >
                   Submit
                 </button>
+                {formError && <div className="text-red-600 text-sm mt-2">{formError}</div>}
               </form>
             ) : (
               <form className="grid gap-3" onSubmit={(e) => e.preventDefault()}>
