@@ -34,7 +34,12 @@ export default function App() {
         setLoading(true);
         setErr("");
         const data = await api("/api/orders");
-        setOrders(data);
+        // Ensure all stock tickers are capitalized
+        const capitalizedData = data.map(order => ({
+          ...order,
+          stockTicker: order.stockTicker.toUpperCase()
+        }));
+        setOrders(capitalizedData);
       } catch (e) {
         setErr(e.message);
       } finally {

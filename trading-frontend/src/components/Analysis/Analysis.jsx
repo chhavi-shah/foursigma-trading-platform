@@ -7,7 +7,11 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, LineChart, C
 export default function Analysis({ orders }) {
   // AG Grid configuration
   const columnDefs = useMemo(() => [
-    { field: 'stockTicker', headerName: 'Stock' },
+    { 
+      field: 'stockTicker', 
+      headerName: 'Stock',
+      valueFormatter: params => params.value.toUpperCase()
+    },
     { field: 'price', headerName: 'Price', valueFormatter: params => Number(params.value).toFixed(2) },
     { field: 'volume', headerName: 'Volume' },
     { field: 'side', headerName: 'Side' },
@@ -28,7 +32,8 @@ export default function Analysis({ orders }) {
   // Prepare data for pie chart
   const pieChartData = useMemo(() => {
     const stockCounts = orders.reduce((acc, order) => {
-      acc[order.stockTicker] = (acc[order.stockTicker] || 0) + 1;
+      const ticker = order.stockTicker.toUpperCase();
+      acc[ticker] = (acc[ticker] || 0) + 1;
       return acc;
     }, {});
 

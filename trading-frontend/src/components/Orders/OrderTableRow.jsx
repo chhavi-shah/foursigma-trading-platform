@@ -31,7 +31,7 @@ export default function OrderTableRow({ orders, onDelete, onPatch }) {
           className="table-row grid grid-cols-12 gap-2 px-3 py-2 text-sm border-b border-zinc-200"
         >
           <div className="col-span-1 font-mono text-xs">{o.id}</div>
-          <div className="col-span-2 font-semibold">{o.stockTicker}</div>
+          <div className="col-span-2 font-semibold">{o.stockTicker.toUpperCase()}</div>
           <div className="col-span-1">{Number(o.price).toFixed(2)}</div>
           <div className="col-span-1">{o.volume}</div>
           <div className="col-span-1">{o.side}</div>
