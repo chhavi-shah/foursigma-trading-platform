@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import 'ag-grid-community/styles/ag-grid.css';
 import 'ag-grid-community/styles/ag-theme-alpine.css';
@@ -8,21 +8,86 @@ import {
 } from 'recharts';
 
 export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen }) {
+  // State for selected order
+  const [selectedOrder, setSelectedOrder] = useState(null);
+
   // ====== GRID CONFIG ======
   const columnDefs = useMemo(() => [
-    { field: 'stockTicker', headerName: 'Stock' },
-    { field: 'price', headerName: 'Price', valueFormatter: p => Number(p.value).toFixed(2) },
-    { field: 'volume', headerName: 'Volume' },
-    { field: 'side', headerName: 'Side' },
-    { field: 'statusCode', headerName: 'Status' },
+    { 
+      field: 'id', 
+      headerName: 'Order ID',
+      width: 100
+    },
+    { 
+      field: 'stockTicker', 
+      headerName: 'Stock Ticker',
+      width: 120
+    },
+    { 
+      field: 'price', 
+      headerName: 'Price ($)', 
+      valueFormatter: p => `$${Number(p.value).toFixed(2)}`,
+      width: 120
+    },
+    { 
+      field: 'volume', 
+      headerName: 'Volume',
+      width: 100
+    },
+    { 
+      field: 'side', 
+      headerName: 'Side',
+      width: 80,
+      cellStyle: params => ({
+        color: params.value === 'BUY' ? '#059669' : '#DC2626',
+        fontWeight: 'bold'
+      })
+    },
+    { 
+      field: 'statusCode', 
+      headerName: 'Status',
+      width: 100,
+      valueFormatter: p => {
+        switch(p.value) {
+          case 0: return 'Open';
+          case 1: return 'Filled';
+          case 2: return 'Cancelled';
+          default: return 'Unknown';
+        }
+      },
+      cellStyle: params => ({
+        color: params.value === 0 ? '#D97706' : 
+               params.value === 1 ? '#059669' : '#DC2626',
+        fontWeight: 'bold'
+      })
+    },
+    {
+      field: 'totalValue',
+      headerName: 'Total Value ($)',
+      valueGetter: params => params.data.price * params.data.volume,
+      valueFormatter: p => `$${Number(p.value).toFixed(2)}`,
+      width: 140
+    },
     {
       field: 'createdAt',
       headerName: 'Created At',
-      valueFormatter: p => (p.value ? new Date(p.value).toLocaleString() : '')
+      valueFormatter: p => (p.value ? new Date(p.value).toLocaleDateString() : ''),
+      width: 120
+    },
+    {
+      field: 'updatedAt',
+      headerName: 'Updated At',
+      valueFormatter: p => (p.value ? new Date(p.value).toLocaleDateString() : ''),
+      width: 120
     }
   ], []);
 
-  const defaultColDef = useMemo(() => ({ sortable: true, filter: true, resizable: true }), []);
+  const defaultColDef = useMemo(() => ({ 
+    sortable: true, 
+    filter: true, 
+    resizable: true,
+    flex: 1
+  }), []);
 
   // ====== PIE DATA ======
   const pieChartData = useMemo(() => {
@@ -33,21 +98,77 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [orders]);
 
+  // ====== PORTFOLIO SUMMARY ======
+  const portfolioSummary = useMemo(() => {
+    const summary = orders.reduce((acc, order) => {
+      const ticker = order.stockTicker;
+      
+      if (!acc[ticker]) {
+        acc[ticker] = {
+          ticker,
+          totalShares: 0,
+          totalValue: 0,
+          avgPrice: 0,
+          orders: 0,
+          lastPrice: 0
+        };
+      }
+      
+      if (order.side === 'BUY') {
+        acc[ticker].totalShares += order.volume;
+        acc[ticker].totalValue += (order.price * order.volume);
+      } else {
+        acc[ticker].totalShares -= order.volume;
+        acc[ticker].totalValue -= (order.price * order.volume);
+      }
+      
+      acc[ticker].orders += 1;
+      acc[ticker].lastPrice = order.price;
+      acc[ticker].avgPrice = acc[ticker].totalValue / acc[ticker].totalShares || 0;
+      
+      return acc;
+    }, {});
+    
+    return Object.values(summary).filter(stock => stock.totalShares > 0);
+  }, [orders]);
+
   const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
 
-  // ====== DUMMY LINE DATA (replace with your series if you have it) ======
-  const lineChartData = [
-    { name: 'Page A', uv: 4000, pv: 2400 },
-    { name: 'Page B', uv: 3000, pv: 1398 },
-    { name: 'Page C', uv: 2000, pv: 9800 },
-    { name: 'Page D', uv: 2780, pv: 3908 },
-    { name: 'Page E', uv: 1890, pv: 4800 },
-    { name: 'Page F', uv: 2390, pv: 3800 },
-    { name: 'Page G', uv: 3490, pv: 4300 },
-  ];
+  // ====== LINE CHART DATA ======
+  const lineChartData = useMemo(() => {
+    const monthlyDataMap = {};
+
+    orders.forEach((order) => {
+      const date = new Date(order.createdAt).toLocaleDateString("en-US", {
+        month: "2-digit",
+        year: "numeric",
+      });
+
+      if (!monthlyDataMap[date]) {
+        monthlyDataMap[date] = { name: date };
+      }
+
+      monthlyDataMap[date].pv = order.price;
+      monthlyDataMap[date].uv = order.volume;
+    });
+
+    return Object.values(monthlyDataMap).sort(
+      (a, b) => new Date("01/" + a.name) - new Date("01/" + b.name)
+    );
+  }, [orders]);
 
   return (
     <section className="space-y-5">
+      {/* Portfolio Summary Cards - Only Total Portfolio Value */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-md">
+          <h3 className="text-lg font-bold text-slate-700">Total Portfolio Value</h3>
+          <p className="text-2xl font-extrabold text-cyan-600">
+            ${portfolioSummary.reduce((sum, stock) => sum + stock.totalValue, 0).toFixed(2)}
+          </p>
+        </div>
+      </div>
+
       {/* main grid: charts/table + right filter panel */}
       <div className={`grid gap-6 ${panelOpen ? "grid-cols-[1fr_360px]" : "grid-cols-1"}`}>
 
@@ -97,23 +218,88 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
             </div>
           </div>
 
-          {/* Grid Card */}
+          {/* Portfolio Holdings */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
-            <h2 className="text-2xl font-extrabold">Order Details</h2>
-            <div className="ag-theme-alpine w-full h-[500px]">
-              <AgGridReact
-                rowData={orders}
-                columnDefs={columnDefs}
-                defaultColDef={defaultColDef}
-                animateRows
-                enableRangeSelection
-                pagination
-              />
+            <h2 className="text-2xl font-extrabold">Current Holdings</h2>
+            <div className="overflow-x-auto mt-4">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="text-left p-3 font-bold">Stock</th>
+                    <th className="text-left p-3 font-bold">Shares</th>
+                    <th className="text-left p-3 font-bold">Avg Price</th>
+                    <th className="text-left p-3 font-bold">Last Price</th>
+                    <th className="text-left p-3 font-bold">Total Value</th>
+                    <th className="text-left p-3 font-bold">Orders</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {portfolioSummary.map((stock, index) => (
+                    <tr key={stock.ticker} className={index % 2 === 0 ? 'bg-slate-50' : ''}>
+                      <td className="p-3 font-semibold text-cyan-600">{stock.ticker}</td>
+                      <td className="p-3">{stock.totalShares}</td>
+                      <td className="p-3">${stock.avgPrice.toFixed(2)}</td>
+                      <td className="p-3">${stock.lastPrice.toFixed(2)}</td>
+                      <td className="p-3 font-semibold">${stock.totalValue.toFixed(2)}</td>
+                      <td className="p-3">{stock.orders}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
+
+          {/* Selected Order Details */}
+          {selectedOrder && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+              <h2 className="text-2xl font-extrabold">Selected Order Details</h2>
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Order ID:</strong>
+                  <p className="text-lg font-semibold">{selectedOrder.id}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Stock Ticker:</strong>
+                  <p className="text-lg font-semibold text-cyan-600">{selectedOrder.stockTicker}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Price:</strong>
+                  <p className="text-lg font-semibold">${selectedOrder.price}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Volume:</strong>
+                  <p className="text-lg font-semibold">{selectedOrder.volume}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Side:</strong>
+                  <p className={`text-lg font-semibold ${selectedOrder.side === 'BUY' ? 'text-green-600' : 'text-red-600'}`}>
+                    {selectedOrder.side}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Status:</strong>
+                  <p className={`text-lg font-semibold ${
+                    selectedOrder.statusCode === 1 ? 'text-green-600' : 
+                    selectedOrder.statusCode === 2 ? 'text-red-600' : 'text-yellow-600'
+                  }`}>
+                    {selectedOrder.statusCode === 0 ? 'Open' : 
+                     selectedOrder.statusCode === 1 ? 'Filled' : 'Cancelled'}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Total Value:</strong>
+                  <p className="text-lg font-semibold">${(selectedOrder.price * selectedOrder.volume).toFixed(2)}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Created:</strong>
+                  <p className="text-lg font-semibold">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* RIGHT: Filter Panel (same UI as Orders → Filter) */}
+        {/* RIGHT: Filter Panel */}
         {panelOpen && (
           <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
             <div className="mb-4 flex items-center justify-between">
@@ -238,4 +424,3 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
     </section>
   );
 }
-import { useNavigate, Routes, Route, Navigate } from 'react-router-dom';
