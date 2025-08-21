@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Getter
@@ -41,4 +42,20 @@ public class Order {
 
   @Column(name = "updated_at", insertable = false)
   private Instant updatedAt;
+
+  public Order(Long id, String stockTicker, BigDecimal price, Integer volume, Side buyOrSell, Integer statusCode,
+      Instant createdAt, Instant updatedAt) {
+    this.id = id;
+    this.stockTicker = stockTicker;
+    this.price = price;
+    this.volume = volume;
+    this.buyOrSell = buyOrSell;
+    this.statusCode = statusCode;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
+  }
+
+  public Order() {
+    
+  }
 }
