@@ -13,7 +13,7 @@ export default function App() {
 
   const [panelOpen, setPanelOpen] = useState(true);
 
-  const [form, setForm] = useState({ stockTicker: "", side: "BUY", volume: "", price: "" });
+  const [form, setForm] = useState({ stockTicker: "", side: "BUY", volume: "" });
 
   const [flt, setFlt] = useState({
     ticker: "",
@@ -34,7 +34,12 @@ export default function App() {
         setLoading(true);
         setErr("");
         const data = await api("/api/orders");
-        setOrders(data);
+        // Ensure all stock tickers are capitalized
+        const capitalizedData = data.map(order => ({
+          ...order,
+          stockTicker: order.stockTicker.toUpperCase()
+        }));
+        setOrders(capitalizedData);
       } catch (e) {
         setErr(e.message);
       } finally {
@@ -44,7 +49,7 @@ export default function App() {
   }, []);
 
   const canSubmit =
-    form.stockTicker && Number(form.volume) > 0 && Number(form.price) > 0 && form.side;
+    form.stockTicker && Number(form.volume) > 0 && form.side;
 
   async function submitCreate(e) {
     e.preventDefault();
@@ -53,13 +58,12 @@ export default function App() {
     try {
       const body = {
         stockTicker: form.stockTicker.toUpperCase(),
-        price: Number(form.price),
         volume: Number(form.volume),
         side: form.side,
       };
       const created = await api("/api/orders", { method: "POST", body: JSON.stringify(body) });
       setOrders((p) => [created, ...p]);
-      setForm({ stockTicker: "", side: "BUY", volume: "", price: "" });
+      setForm({ stockTicker: "", side: "BUY", volume: "" });
       navigate("/filter");
       setPanelOpen(true);
     } catch (e) {

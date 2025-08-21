@@ -21,12 +21,12 @@ CREATE TABLE IF NOT EXISTS `orders` (
   CONSTRAINT `orders_chk_1` CHECK ((`volume` > 0))
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- Dumping data for table `orders`
+-- Dumping data for table `orders` with symbols from the market data feed
 LOCK TABLES `orders` WRITE;
 INSERT INTO `orders` VALUES
-  (1,'AAPL',195.50,10,'BUY',0,'2025-08-11 05:43:41',NULL),
-  (2,'AMZN',122.30,5,'SELL',0,'2025-08-11 05:43:41',NULL),
-  (3,'C',48.10,100,'BUY',0,'2025-08-11 05:43:41',NULL),
-  (4,'NFLX',430.00,3,'BUY',0,'2025-08-11 05:43:41',NULL),
-  (5,'GOOGL',132.75,8,'SELL',0,'2025-08-11 05:43:41',NULL);
+  (1,'aapl',105.97,10,'BUY',0,'2025-08-21 05:43:41',NULL),
+  (2,'ibm',147.234,15,'BUY',0,'2025-08-21 05:43:41',NULL),
+  (3,'fb',111.42,50,'BUY',0,'2025-08-21 05:43:41',NULL),
+  (4,'nvda',33.95,8,'SELL',0,'2025-08-21 05:43:41',NULL),
+  (5,'amgn',145.76,12,'BUY',0,'2025-08-21 05:43:41',NULL);
 UNLOCK TABLES;

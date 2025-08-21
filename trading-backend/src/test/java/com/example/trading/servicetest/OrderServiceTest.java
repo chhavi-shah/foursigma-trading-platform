@@ -3,7 +3,9 @@ package com.example.trading.servicetest;
 import com.example.trading.domain.Order;
 import com.example.trading.domain.Side;
 import com.example.trading.dto.CreateOrderRequest;
+import com.example.trading.dto.StockPriceResponse;
 import com.example.trading.repo.OrderRepository;
+import com.example.trading.service.MarketDataService;
 import com.example.trading.service.OrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,12 +21,14 @@ import static org.mockito.Mockito.*;
 class OrderServiceTest {
 
     private OrderRepository repo;
+    private MarketDataService marketDataService;
     private OrderService service;
 
     @BeforeEach
     void setUp() {
         repo = mock(OrderRepository.class);
-        service = new OrderService(repo);
+        marketDataService = mock(MarketDataService.class);
+        service = new OrderService(repo, marketDataService);
     }
 
     @Test
@@ -58,9 +62,13 @@ class OrderServiceTest {
     void testCreate() {
         CreateOrderRequest req = new CreateOrderRequest();
         req.stockTicker = "AAPL";
-        req.price = BigDecimal.valueOf(100.0);
         req.volume = 10;
         req.side = "BUY";
+
+        // Mock the market data response
+        StockPriceResponse priceResponse = new StockPriceResponse();
+        priceResponse.setPrice(150.0);
+        when(marketDataService.getLatestPrice("AAPL")).thenReturn(priceResponse);
 
         Order savedOrder = new Order();
         when(repo.save(any(Order.class))).thenReturn(savedOrder);
@@ -71,11 +79,27 @@ class OrderServiceTest {
         verify(repo).save(captor.capture());
         Order o = captor.getValue();
         assertEquals("AAPL", o.getStockTicker());
-        assertEquals(BigDecimal.valueOf(100.0), o.getPrice());
+        assertEquals(BigDecimal.valueOf(150.0), o.getPrice());
         assertEquals(10, o.getVolume());
         assertEquals(Side.BUY, o.getSide());
         assertEquals(0, o.getStatusCode());
         assertSame(savedOrder, result);
+    }
+
+    @Test
+    void testCreateWithInvalidSymbol() {
+        CreateOrderRequest req = new CreateOrderRequest();
+        req.stockTicker = "INVALID";
+        req.volume = 10;
+        req.side = "BUY";
+
+        when(marketDataService.getLatestPrice("INVALID"))
+            .thenThrow(new IllegalArgumentException("Invalid symbol: INVALID"));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.create(req));
+        assertTrue(ex.getMessage().contains("Could not create order"));
+        assertTrue(ex.getMessage().contains("Invalid symbol"));
+        verify(repo, never()).save(any());
     }
 
     @Test
