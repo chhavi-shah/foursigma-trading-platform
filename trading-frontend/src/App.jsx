@@ -189,7 +189,19 @@ export default function App() {
             setFlt={setFlt}
           />
         } />
-        <Route path="/analysis" element={<Analysis orders={filtered} />} />
+        <Route
+          path="/analysis"
+          element={
+            <Analysis
+              orders={filtered}
+              flt={flt}
+              setFlt={setFlt}
+              panelOpen={panelOpen}
+              setPanelOpen={setPanelOpen}
+            />
+          }
+        />
+
         <Route path="*" element={<div className="text-center pt-10 text-lg">404 – Page Not Found</div>} />
       </Routes>
     </main>
