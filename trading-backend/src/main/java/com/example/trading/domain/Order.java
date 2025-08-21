@@ -41,4 +41,15 @@ public class Order {
 
   @Column(name = "updated_at", insertable = false)
   private Instant updatedAt;
+
+  @PrePersist
+  protected void onCreate() {
+    this.createdAt = Instant.now();
+    this.updatedAt = Instant.now();
+  }
+
+  @PreUpdate
+  protected void onUpdate() {
+    this.updatedAt = Instant.now();
+  }
 }
