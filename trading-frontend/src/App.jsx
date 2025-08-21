@@ -73,15 +73,19 @@ export default function App() {
 
   async function onPatch(id, statusCode) {
     const prev = orders.find((o) => o.id === id)?.statusCode;
-    setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode } : o)));
+    setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode } : o))); // Optimistic update
     try {
-      await api(`/api/orders/${id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ statusCode }),
-      });
+        await api(`/api/orders/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ statusCode }),
+        });
+
+        // Fetch the updated order from the backend
+        const updatedOrder = await api(`/api/orders/${id}`);
+        setOrders((p) => p.map((o) => (o.id === id ? updatedOrder : o))); // Update the state with the latest data
     } catch (e) {
-      setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode: prev } : o)));
-      alert(`Failed to update: ${e.message}`);
+        setOrders((p) => p.map((o) => (o.id === id ? { ...o, statusCode: prev } : o))); // Revert on error
+        alert(`Failed to update: ${e.message}`);
     }
   }
 
@@ -89,10 +93,10 @@ export default function App() {
     const keep = orders;
     setOrders((p) => p.filter((o) => o.id !== id));
     try {
-      await api(`/api/orders/${id}`, { method: "DELETE" });
+        await api(`/api/orders/${id}`, { method: "DELETE" });
     } catch (e) {
-      setOrders(keep);
-      alert(`Failed to delete: ${e.message}`);
+        setOrders(keep);
+        alert(`Failed to delete: ${e.message}`);
     }
   }
 
