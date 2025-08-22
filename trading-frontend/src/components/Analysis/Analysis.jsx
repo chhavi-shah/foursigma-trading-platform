@@ -140,43 +140,77 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
       if (!acc[ticker]) {
         acc[ticker] = {
           ticker,
-          totalShares: 0,
-          totalValue: 0,
-          avgPrice: 0,
-          orders: 0,
-          lastPrice: 0
+          buyShares: 0,
+          sellShares: 0,
+          buyValue: 0,
+          sellValue: 0,
+          buyOrders: 0,
+          sellOrders: 0,
+          lastPrice: 0,
+          totalOrders: 0
         };
       }
       
       if (order.side === 'BUY') {
-        acc[ticker].totalShares += order.volume;
-        acc[ticker].totalValue += (order.price * order.volume);
+        acc[ticker].buyShares += order.volume;
+        acc[ticker].buyValue += (order.price * order.volume);
+        acc[ticker].buyOrders += 1;
       } else {
-        acc[ticker].totalShares -= order.volume;
-        acc[ticker].totalValue -= (order.price * order.volume);
+        acc[ticker].sellShares += order.volume;
+        acc[ticker].sellValue += (order.price * order.volume);
+        acc[ticker].sellOrders += 1;
       }
       
-      acc[ticker].orders += 1;
+      acc[ticker].totalOrders += 1;
       acc[ticker].lastPrice = order.price;
-      acc[ticker].avgPrice = acc[ticker].totalValue / acc[ticker].totalShares || 0;
+      
+      // Calculate net position
+      acc[ticker].totalShares = acc[ticker].buyShares - acc[ticker].sellShares;
+      acc[ticker].totalValue = acc[ticker].buyValue - acc[ticker].sellValue;
+      acc[ticker].avgPrice = acc[ticker].totalShares > 0 
+        ? acc[ticker].totalValue / acc[ticker].totalShares 
+        : 0;
       
       return acc;
     }, {});
     
-    return Object.values(summary).filter(stock => stock.totalShares > 0);
+    // Filter out stocks with zero net position
+    return Object.values(summary);
   }, [orders]);
 
   // Line chart data
   const { chartData, tickers, xTicks } = useMemo(() => {
     if (!historicalData.length) return { chartData: [], tickers: [], xTicks: [] };
 
+    // Get filtered tickers based on current filter
+    const filteredTickers = flt.ticker 
+      ? [flt.ticker.toUpperCase()]
+      : [...new Set(orders
+          .filter(order => {
+            if (flt.side !== "ANY" && order.side !== flt.side) return false;
+            if (flt.status !== "ANY" && order.statusCode.toString() !== flt.status) return false;
+            
+            const now = new Date();
+            const orderDate = new Date(order.createdAt);
+            if (flt.range === "24H" && now - orderDate > 24 * 60 * 60 * 1000) return false;
+            if (flt.range === "7D" && now - orderDate > 7 * 24 * 60 * 60 * 1000) return false;
+            if (flt.range === "30D" && now - orderDate > 30 * 24 * 60 * 60 * 1000) return false;
+            
+            return true;
+          })
+          .map(order => order.stockTicker.toUpperCase())
+        )];
+
     // Group data by timestamp
     const grouped = {};
     historicalData.forEach((entry) => {
       const ts = entry.timeStamp; // "20:38:25"
       const symbol = entry.symbol.toUpperCase();
-      if (!grouped[ts]) grouped[ts] = { timeStamp: ts };
-      grouped[ts][symbol] = entry.price;
+      // Only include data for filtered tickers
+      if (filteredTickers.includes(symbol)) {
+        if (!grouped[ts]) grouped[ts] = { timeStamp: ts };
+        grouped[ts][symbol] = entry.price;
+      }
     });
 
     // Sort by HH:mm:ss
@@ -263,12 +297,31 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
                 <tbody>
                   {portfolioSummary.map((stock, index) => (
                     <tr key={stock.ticker} className={index % 2 === 0 ? 'bg-slate-50' : ''}>
-                      <td className="p-3 font-semibold text-cyan-600">{stock.ticker}</td>
-                      <td className="p-3">{stock.totalShares}</td>
+                      <td className="p-3 font-semibold text-cyan-600">{stock.ticker.toUpperCase()}</td>
+                      <td className="p-3">
+                        <span className={stock.totalShares >= 0 ? 'text-green-600' : 'text-red-600'}>
+                          {stock.totalShares} 
+                          <span className="text-xs text-slate-500 ml-1">
+                            ({stock.buyShares}↑ {stock.sellShares}↓)
+                          </span>
+                        </span>
+                      </td>
                       <td className="p-3">${stock.avgPrice.toFixed(2)}</td>
                       <td className="p-3">${stock.lastPrice.toFixed(2)}</td>
-                      <td className="p-3 font-semibold">${stock.totalValue.toFixed(2)}</td>
-                      <td className="p-3">{stock.orders}</td>
+                      <td className="p-3 font-semibold">
+                        <span className={stock.totalValue >= 0 ? 'text-green-600' : 'text-red-600'}>
+                          ${Math.abs(stock.totalValue).toFixed(2)}
+                          <span className="text-xs text-slate-500 ml-1">
+                            (${stock.buyValue.toFixed(2)}↑ ${stock.sellValue.toFixed(2)}↓)
+                          </span>
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        {stock.totalOrders}
+                        <span className="text-xs text-slate-500 ml-1">
+                          ({stock.buyOrders}↑ {stock.sellOrders}↓)
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -374,16 +427,8 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
         {/* RIGHT: Filter Panel */}
         {panelOpen && (
           <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4">
               <h3 className="text-2xl font-extrabold">Filter</h3>
-              <button
-                type="button"
-                onClick={() => setPanelOpen(false)}
-                className="text-xl leading-none text-slate-400 hover:text-slate-600"
-                title="Close"
-              >
-                ×
-              </button>
             </div>
 
             <form className="grid gap-3" onSubmit={(e) => e.preventDefault()}>
