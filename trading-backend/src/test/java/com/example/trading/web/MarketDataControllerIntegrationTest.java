@@ -27,7 +27,7 @@ class MarketDataControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBeanc
+    @MockBean
     private MarketDataService marketDataService;
 
     @Test
