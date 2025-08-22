@@ -67,4 +67,8 @@ public class OrderService {
   public void delete(Long id) {
     repo.deleteById(id);
   }
+
+  public List<String> getUniqueSymbols() {
+    return repo.findUniqueStockTickers();
+  }
 }

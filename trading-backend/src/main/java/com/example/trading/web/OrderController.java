@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Collections;
+import java.util.ArrayList;
 
 @RestController
 @RequestMapping("/api")
@@ -78,5 +79,17 @@ public class OrderController {
     } else {
       return marketDataService.getHistoricalPrices(lowercaseSymbol, howManyValues, whatTime);
     }
+  }
+
+  @GetMapping("/market/historical-data")
+  public List<StockPriceResponse> getHistoricalDataForAllSymbols() {
+    List<String> uniqueSymbols = service.getUniqueSymbols();
+    List<StockPriceResponse> allHistoricalData = new ArrayList<>();
+
+    for (String symbol : uniqueSymbols) {
+      allHistoricalData.addAll(marketDataService.getHistoricalPrices(symbol, 300, null));
+    }
+
+    return allHistoricalData;
   }
 }

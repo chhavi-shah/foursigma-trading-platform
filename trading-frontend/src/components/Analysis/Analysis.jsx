@@ -1,28 +1,127 @@
-import { useMemo } from 'react';
-import { AgGridReact } from 'ag-grid-react';
-import 'ag-grid-community/styles/ag-grid.css';
-import 'ag-grid-community/styles/ag-theme-alpine.css';
+import { useEffect, useMemo, useState } from "react";
+import { AgGridReact } from "ag-grid-react";
+import "ag-grid-community/styles/ag-grid.css";
+import "ag-grid-community/styles/ag-theme-alpine.css";
 import {
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend,
-  LineChart, CartesianGrid, YAxis, XAxis, Line
-} from 'recharts';
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  Legend,
+  LineChart,
+  CartesianGrid,
+  YAxis,
+  XAxis,
+  Line,
+} from "recharts";
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
 
 export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen }) {
+  // State for selected order
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [historicalData, setHistoricalData] = useState([]);
+
+  // fetch market historical data every 15 minutes
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const res = await fetch("/api/market/historical-data");
+        const json = await res.json();
+        setHistoricalData(json);
+      } catch (err) {
+        console.error("Failed to fetch historical data", err);
+      }
+    }
+    
+    // Fetch immediately on mount
+    fetchData();
+    
+    // Set up interval to fetch every 15 minutes (900000 ms)
+    const intervalId = setInterval(fetchData, 900000);
+    
+    // Cleanup interval on unmount
+    return () => clearInterval(intervalId);
+  }, []);
+
   // ====== GRID CONFIG ======
   const columnDefs = useMemo(() => [
-    { field: 'stockTicker', headerName: 'Stock' },
-    { field: 'price', headerName: 'Price', valueFormatter: p => Number(p.value).toFixed(2) },
-    { field: 'volume', headerName: 'Volume' },
-    { field: 'side', headerName: 'Side' },
-    { field: 'statusCode', headerName: 'Status' },
+    { 
+      field: 'id', 
+      headerName: 'Order ID',
+      width: 100
+    },
+    { 
+      field: 'stockTicker', 
+      headerName: 'Stock Ticker',
+      width: 120
+    },
+    { 
+      field: 'price', 
+      headerName: 'Price ($)', 
+      valueFormatter: p => `$${Number(p.value).toFixed(2)}`,
+      width: 120
+    },
+    { 
+      field: 'volume', 
+      headerName: 'Volume',
+      width: 100
+    },
+    { 
+      field: 'side', 
+      headerName: 'Side',
+      width: 80,
+      cellStyle: params => ({
+        color: params.value === 'BUY' ? '#059669' : '#DC2626',
+        fontWeight: 'bold'
+      })
+    },
+    { 
+      field: 'statusCode', 
+      headerName: 'Status',
+      width: 100,
+      valueFormatter: p => {
+        switch(p.value) {
+          case 0: return 'Open';
+          case 1: return 'Filled';
+          case 2: return 'Cancelled';
+          default: return 'Unknown';
+        }
+      },
+      cellStyle: params => ({
+        color: params.value === 0 ? '#D97706' : 
+               params.value === 1 ? '#059669' : '#DC2626',
+        fontWeight: 'bold'
+      })
+    },
+    {
+      field: 'totalValue',
+      headerName: 'Total Value ($)',
+      valueGetter: params => params.data.price * params.data.volume,
+      valueFormatter: p => `$${Number(p.value).toFixed(2)}`,
+      width: 140
+    },
     {
       field: 'createdAt',
       headerName: 'Created At',
-      valueFormatter: p => (p.value ? new Date(p.value).toLocaleString() : '')
+      valueFormatter: p => (p.value ? new Date(p.value).toLocaleDateString() : ''),
+      width: 120
+    },
+    {
+      field: 'updatedAt',
+      headerName: 'Updated At',
+      valueFormatter: p => (p.value ? new Date(p.value).toLocaleDateString() : ''),
+      width: 120
     }
   ], []);
 
-  const defaultColDef = useMemo(() => ({ sortable: true, filter: true, resizable: true }), []);
+  const defaultColDef = useMemo(() => ({ 
+    sortable: true, 
+    filter: true, 
+    resizable: true,
+    flex: 1
+  }), []);
 
   // ====== PIE DATA ======
   const pieChartData = useMemo(() => {
@@ -33,21 +132,88 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [orders]);
 
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+  // ====== PORTFOLIO SUMMARY ======
+  const portfolioSummary = useMemo(() => {
+    const summary = orders.reduce((acc, order) => {
+      const ticker = order.stockTicker;
+      
+      if (!acc[ticker]) {
+        acc[ticker] = {
+          ticker,
+          totalShares: 0,
+          totalValue: 0,
+          avgPrice: 0,
+          orders: 0,
+          lastPrice: 0
+        };
+      }
+      
+      if (order.side === 'BUY') {
+        acc[ticker].totalShares += order.volume;
+        acc[ticker].totalValue += (order.price * order.volume);
+      } else {
+        acc[ticker].totalShares -= order.volume;
+        acc[ticker].totalValue -= (order.price * order.volume);
+      }
+      
+      acc[ticker].orders += 1;
+      acc[ticker].lastPrice = order.price;
+      acc[ticker].avgPrice = acc[ticker].totalValue / acc[ticker].totalShares || 0;
+      
+      return acc;
+    }, {});
+    
+    return Object.values(summary).filter(stock => stock.totalShares > 0);
+  }, [orders]);
 
-  // ====== DUMMY LINE DATA (replace with your series if you have it) ======
-  const lineChartData = [
-    { name: 'Page A', uv: 4000, pv: 2400 },
-    { name: 'Page B', uv: 3000, pv: 1398 },
-    { name: 'Page C', uv: 2000, pv: 9800 },
-    { name: 'Page D', uv: 2780, pv: 3908 },
-    { name: 'Page E', uv: 1890, pv: 4800 },
-    { name: 'Page F', uv: 2390, pv: 3800 },
-    { name: 'Page G', uv: 3490, pv: 4300 },
-  ];
+  // Line chart data
+  const { chartData, tickers, xTicks } = useMemo(() => {
+    if (!historicalData.length) return { chartData: [], tickers: [], xTicks: [] };
+
+    // Group data by timestamp
+    const grouped = {};
+    historicalData.forEach((entry) => {
+      const ts = entry.timeStamp; // "20:38:25"
+      const symbol = entry.symbol.toUpperCase();
+      if (!grouped[ts]) grouped[ts] = { timeStamp: ts };
+      grouped[ts][symbol] = entry.price;
+    });
+
+    // Sort by HH:mm:ss
+    const sorted = Object.values(grouped).sort((a, b) => {
+      const toSeconds = (t) => {
+        const [h, m, s] = t.split(":").map(Number);
+        return h * 3600 + m * 60 + s;
+      };
+      return toSeconds(a.timeStamp) - toSeconds(b.timeStamp);
+    });
+
+    // Unique ticker list
+    const tickers = Array.from(
+      new Set(historicalData.map((d) => d.symbol.toUpperCase()))
+    );
+
+    // Pick ~20 evenly spaced ticks
+    const step = Math.max(1, Math.floor(sorted.length / 20));
+    const xTicks = sorted
+      .filter((_, i) => i % step === 0)
+      .map((d) => d.timeStamp);
+
+    return { chartData: sorted, tickers, xTicks };
+  }, [historicalData]);
 
   return (
     <section className="space-y-5">
+      {/* Portfolio Summary Cards - Only Total Portfolio Value */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-md">
+          <h3 className="text-lg font-bold text-slate-700">Total Portfolio Value</h3>
+          <p className="text-2xl font-extrabold text-cyan-600">
+            ${portfolioSummary.reduce((sum, stock) => sum + stock.totalValue, 0).toFixed(2)}
+          </p>
+        </div>
+      </div>
+
       {/* main grid: charts/table + right filter panel */}
       <div className={`grid gap-6 ${panelOpen ? "grid-cols-[1fr_360px]" : "grid-cols-1"}`}>
 
@@ -79,41 +245,133 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
             </div>
           </div>
 
+          {/* Portfolio Holdings */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <h2 className="text-2xl font-extrabold">Current Holdings</h2>
+            <div className="overflow-x-auto mt-4">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="text-left p-3 font-bold">Stock</th>
+                    <th className="text-left p-3 font-bold">Shares</th>
+                    <th className="text-left p-3 font-bold">Avg Price</th>
+                    <th className="text-left p-3 font-bold">Last Price</th>
+                    <th className="text-left p-3 font-bold">Total Value</th>
+                    <th className="text-left p-3 font-bold">Orders</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {portfolioSummary.map((stock, index) => (
+                    <tr key={stock.ticker} className={index % 2 === 0 ? 'bg-slate-50' : ''}>
+                      <td className="p-3 font-semibold text-cyan-600">{stock.ticker}</td>
+                      <td className="p-3">{stock.totalShares}</td>
+                      <td className="p-3">${stock.avgPrice.toFixed(2)}</td>
+                      <td className="p-3">${stock.lastPrice.toFixed(2)}</td>
+                      <td className="p-3 font-semibold">${stock.totalValue.toFixed(2)}</td>
+                      <td className="p-3">{stock.orders}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           {/* Line Chart Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
-            <h2 className="text-2xl font-extrabold">Price Trends</h2>
+            <h2 className="text-2xl font-extrabold">Price Watch (Past 15min)</h2>
             <div className="w-full" style={{ height: 400 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={lineChartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                <LineChart
+                  data={chartData}
+                  margin={{ top: 20, right: 30, bottom: 50, left: 50 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
+                  <XAxis
+                    dataKey="timeStamp"
+                    ticks={xTicks}
+                    label={{
+                      value: "Time",
+                      position: "bottom",
+                      fontSize: 16,
+                    }}
+                  />
+                  <YAxis
+                    label={{
+                      value: "Price ($)",
+                      angle: -90,
+                      position: "left",
+                      offset: 10,
+                      fontSize: 16,
+                    }}
+                  />
                   <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="pv" stroke="#8884d8" activeDot={{ r: 8 }} />
-                  <Line type="monotone" dataKey="uv" stroke="#82ca9d" />
+                  <Legend verticalAlign="top" align="right" />
+                  {tickers.map((ticker, index) => (
+                    <Line
+                      key={ticker}
+                      type="monotone"
+                      dataKey={ticker}
+                      stroke={COLORS[index % COLORS.length]}
+                      dot={false}
+                      activeDot={{ r: 5 }}
+                    />
+                  ))}
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Grid Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
-            <h2 className="text-2xl font-extrabold">Order Details</h2>
-            <div className="ag-theme-alpine w-full h-[500px]">
-              <AgGridReact
-                rowData={orders}
-                columnDefs={columnDefs}
-                defaultColDef={defaultColDef}
-                animateRows
-                enableRangeSelection
-                pagination
-              />
+          {/* Selected Order Details */}
+          {selectedOrder && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+              <h2 className="text-2xl font-extrabold">Selected Order Details</h2>
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Order ID:</strong>
+                  <p className="text-lg font-semibold">{selectedOrder.id}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Stock Ticker:</strong>
+                  <p className="text-lg font-semibold text-cyan-600">{selectedOrder.stockTicker}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Price:</strong>
+                  <p className="text-lg font-semibold">${selectedOrder.price}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Volume:</strong>
+                  <p className="text-lg font-semibold">{selectedOrder.volume}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Side:</strong>
+                  <p className={`text-lg font-semibold ${selectedOrder.side === 'BUY' ? 'text-green-600' : 'text-red-600'}`}>
+                    {selectedOrder.side}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Status:</strong>
+                  <p className={`text-lg font-semibold ${
+                    selectedOrder.statusCode === 1 ? 'text-green-600' : 
+                    selectedOrder.statusCode === 2 ? 'text-red-600' : 'text-yellow-600'
+                  }`}>
+                    {selectedOrder.statusCode === 0 ? 'Open' : 
+                     selectedOrder.statusCode === 1 ? 'Filled' : 'Cancelled'}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Total Value:</strong>
+                  <p className="text-lg font-semibold">${(selectedOrder.price * selectedOrder.volume).toFixed(2)}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Created:</strong>
+                  <p className="text-lg font-semibold">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* RIGHT: Filter Panel (same UI as Orders → Filter) */}
+        {/* RIGHT: Filter Panel */}
         {panelOpen && (
           <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
             <div className="mb-4 flex items-center justify-between">
@@ -238,4 +496,3 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
     </section>
   );
 }
-import { useNavigate, Routes, Route, Navigate } from 'react-router-dom';
