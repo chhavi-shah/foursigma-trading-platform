@@ -1,15 +1,49 @@
-import { useMemo, useState } from 'react';
-import { AgGridReact } from 'ag-grid-react';
-import 'ag-grid-community/styles/ag-grid.css';
-import 'ag-grid-community/styles/ag-theme-alpine.css';
+import { useEffect, useMemo, useState } from "react";
+import { AgGridReact } from "ag-grid-react";
+import "ag-grid-community/styles/ag-grid.css";
+import "ag-grid-community/styles/ag-theme-alpine.css";
 import {
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend,
-  LineChart, CartesianGrid, YAxis, XAxis, Line
-} from 'recharts';
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  Legend,
+  LineChart,
+  CartesianGrid,
+  YAxis,
+  XAxis,
+  Line,
+} from "recharts";
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
 
 export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen }) {
   // State for selected order
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [historicalData, setHistoricalData] = useState([]);
+
+  // fetch market historical data every 15 minutes
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const res = await fetch("/api/market/historical-data");
+        const json = await res.json();
+        setHistoricalData(json);
+      } catch (err) {
+        console.error("Failed to fetch historical data", err);
+      }
+    }
+    
+    // Fetch immediately on mount
+    fetchData();
+    
+    // Set up interval to fetch every 15 minutes (900000 ms)
+    const intervalId = setInterval(fetchData, 900000);
+    
+    // Cleanup interval on unmount
+    return () => clearInterval(intervalId);
+  }, []);
 
   // ====== GRID CONFIG ======
   const columnDefs = useMemo(() => [
@@ -132,30 +166,41 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
     return Object.values(summary).filter(stock => stock.totalShares > 0);
   }, [orders]);
 
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+  // Line chart data
+  const { chartData, tickers, xTicks } = useMemo(() => {
+    if (!historicalData.length) return { chartData: [], tickers: [], xTicks: [] };
 
-  // ====== LINE CHART DATA ======
-  const lineChartData = useMemo(() => {
-    const monthlyDataMap = {};
-
-    orders.forEach((order) => {
-      const date = new Date(order.createdAt).toLocaleDateString("en-US", {
-        month: "2-digit",
-        year: "numeric",
-      });
-
-      if (!monthlyDataMap[date]) {
-        monthlyDataMap[date] = { name: date };
-      }
-
-      monthlyDataMap[date].pv = order.price;
-      monthlyDataMap[date].uv = order.volume;
+    // Group data by timestamp
+    const grouped = {};
+    historicalData.forEach((entry) => {
+      const ts = entry.timeStamp; // "20:38:25"
+      const symbol = entry.symbol.toUpperCase();
+      if (!grouped[ts]) grouped[ts] = { timeStamp: ts };
+      grouped[ts][symbol] = entry.price;
     });
 
-    return Object.values(monthlyDataMap).sort(
-      (a, b) => new Date("01/" + a.name) - new Date("01/" + b.name)
+    // Sort by HH:mm:ss
+    const sorted = Object.values(grouped).sort((a, b) => {
+      const toSeconds = (t) => {
+        const [h, m, s] = t.split(":").map(Number);
+        return h * 3600 + m * 60 + s;
+      };
+      return toSeconds(a.timeStamp) - toSeconds(b.timeStamp);
+    });
+
+    // Unique ticker list
+    const tickers = Array.from(
+      new Set(historicalData.map((d) => d.symbol.toUpperCase()))
     );
-  }, [orders]);
+
+    // Pick ~20 evenly spaced ticks
+    const step = Math.max(1, Math.floor(sorted.length / 20));
+    const xTicks = sorted
+      .filter((_, i) => i % step === 0)
+      .map((d) => d.timeStamp);
+
+    return { chartData: sorted, tickers, xTicks };
+  }, [historicalData]);
 
   return (
     <section className="space-y-5">
@@ -200,24 +245,6 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
             </div>
           </div>
 
-          {/* Line Chart Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
-            <h2 className="text-2xl font-extrabold">Price Trends</h2>
-            <div className="w-full" style={{ height: 400 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={lineChartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="pv" stroke="#8884d8" activeDot={{ r: 8 }} />
-                  <Line type="monotone" dataKey="uv" stroke="#82ca9d" />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
           {/* Portfolio Holdings */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
             <h2 className="text-2xl font-extrabold">Current Holdings</h2>
@@ -246,6 +273,51 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* Line Chart Card */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <h2 className="text-2xl font-extrabold">Price Watch (Past 15min)</h2>
+            <div className="w-full" style={{ height: 400 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={chartData}
+                  margin={{ top: 20, right: 30, bottom: 50, left: 50 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="timeStamp"
+                    ticks={xTicks}
+                    label={{
+                      value: "Time",
+                      position: "bottom",
+                      fontSize: 16,
+                    }}
+                  />
+                  <YAxis
+                    label={{
+                      value: "Price ($)",
+                      angle: -90,
+                      position: "left",
+                      offset: 10,
+                      fontSize: 16,
+                    }}
+                  />
+                  <Tooltip />
+                  <Legend verticalAlign="top" align="right" />
+                  {tickers.map((ticker, index) => (
+                    <Line
+                      key={ticker}
+                      type="monotone"
+                      dataKey={ticker}
+                      stroke={COLORS[index % COLORS.length]}
+                      dot={false}
+                      activeDot={{ r: 5 }}
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           </div>
 
