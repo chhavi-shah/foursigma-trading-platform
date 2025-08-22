@@ -23,7 +23,7 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [historicalData, setHistoricalData] = useState([]);
 
-  // fetch market historical data
+  // fetch market historical data every 15 minutes
   useEffect(() => {
     async function fetchData() {
       try {
@@ -34,7 +34,15 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
         console.error("Failed to fetch historical data", err);
       }
     }
+    
+    // Fetch immediately on mount
     fetchData();
+    
+    // Set up interval to fetch every 15 minutes (900000 ms)
+    const intervalId = setInterval(fetchData, 900000);
+    
+    // Cleanup interval on unmount
+    return () => clearInterval(intervalId);
   }, []);
 
   // ====== GRID CONFIG ======
@@ -270,7 +278,7 @@ export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen 
 
           {/* Line Chart Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
-            <h2 className="text-2xl font-extrabold">Price Trends (Live Historical)</h2>
+            <h2 className="text-2xl font-extrabold">Price Watch (Past 15min)</h2>
             <div className="w-full" style={{ height: 400 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart

@@ -87,7 +87,7 @@ public class OrderController {
     List<StockPriceResponse> allHistoricalData = new ArrayList<>();
 
     for (String symbol : uniqueSymbols) {
-      allHistoricalData.addAll(marketDataService.getHistoricalPrices(symbol, 200, null));
+      allHistoricalData.addAll(marketDataService.getHistoricalPrices(symbol, 300, null));
     }
 
     return allHistoricalData;
