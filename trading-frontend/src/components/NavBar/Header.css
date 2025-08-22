@@ -1,0 +1,26 @@
+.logo {
+    width: 60px;
+    height: 60px;
+    margin-right: 50px;
+    float: left;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px;
+    min-height: 80px;
+    width: 100%;
+    
+}
+
+.header ul.create-filter {
+    margin-top: 30px;
+}
+
+.header ul.create-filter li {
+    display:inline;
+    padding: 20px;
+    font-size: 1.5em;
+}

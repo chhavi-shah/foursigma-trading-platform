@@ -30,7 +30,7 @@ public class Order {
   @Setter
   @Enumerated(EnumType.STRING)
   @Column(name = "buy_or_sell", nullable = false, length = 4)
-  private Side buyOrSell;
+  private Side side;
 
   @Setter
   @Column(name = "status_code", nullable = false)
@@ -41,4 +41,15 @@ public class Order {
 
   @Column(name = "updated_at", insertable = false)
   private Instant updatedAt;
+
+  @PrePersist
+  protected void onCreate() {
+    this.createdAt = Instant.now();
+    this.updatedAt = Instant.now();
+  }
+
+  @PreUpdate
+  protected void onUpdate() {
+    this.updatedAt = Instant.now();
+  }
 }
