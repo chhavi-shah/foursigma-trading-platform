@@ -18,7 +18,7 @@ public class DataService {
     @Autowired
     private OrderRepository orderRepository;
 
-    @PostConstruct
+//    @PostConstruct
     public void bootstrap() {
         orderRepository.deleteAll();
         orderRepository.save(new Order(null, "C", new BigDecimal("200"), 20, Side.BUY, 0,

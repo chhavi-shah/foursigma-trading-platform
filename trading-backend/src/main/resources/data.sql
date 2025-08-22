@@ -1,8 +1,3 @@
-/* MySQL trading_db initialization script */
-
-CREATE DATABASE IF NOT EXISTS trading_db;
-USE trading_db;
-
 -- Table structure for table `orders`
 DROP TABLE IF EXISTS `orders`;
 
