@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.ArrayList;
 
 @RestController
+@CrossOrigin
 @RequestMapping("/api")
 public class OrderController {
   private final OrderService service;
