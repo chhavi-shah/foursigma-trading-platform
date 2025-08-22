@@ -49,16 +49,15 @@ public class Order {
     this.stockTicker = stockTicker;
     this.price = price;
     this.volume = volume;
-    this.buyOrSell = buyOrSell;
+    this.side = buyOrSell;
     this.statusCode = statusCode;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
 
   public Order() {
-    
+
   }
-}
 
   @PreUpdate
   protected void onUpdate() {
