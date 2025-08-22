@@ -1,19 +1,27 @@
 import React from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-const CreateFilter = ({ onPanelChange, activePanel }) => {
-    const handlePanelClick = (type) => {
-        onPanelChange(type);
-        setHighlightedPanel(type);
+const CreateFilter = () => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    
+    const handlePanelClick = (path) => {
+        navigate(path);
     };
 
-    const [highlightedPanel, setHighlightedPanel] = React.useState(activePanel);
+    const getHighlightedPanel = () => {
+        const path = location.pathname;
+        if (path.includes('/analysis')) return 'analysis';
+        if (path.includes('/filter')) return 'filter';
+        return 'create';  // default route for orders
+    };
 
     return (
         <ul className="create-filter flex gap-2">
             <li 
-                onClick={() => handlePanelClick("create")} 
+                onClick={() => handlePanelClick("/create")} 
                 className={`cursor-pointer transition-all duration-200 px-2.5 py-1 rounded-md text-xs ${
-                    highlightedPanel === "create" 
+                    getHighlightedPanel() === "create" 
                     ? "bg-cyan-600/50 text-white shadow-xs" 
                     : "text-slate-600 hover:bg-cyan-50/40 hover:text-cyan-600"
                 }`}
@@ -21,9 +29,9 @@ const CreateFilter = ({ onPanelChange, activePanel }) => {
                 Order
             </li>
             <li 
-                onClick={() => handlePanelClick("filter")} 
+                onClick={() => handlePanelClick("/filter")} 
                 className={`cursor-pointer transition-all duration-200 px-2.5 py-1 rounded-md text-xs ${
-                    highlightedPanel === "filter" 
+                    getHighlightedPanel() === "filter" 
                     ? "bg-cyan-600/50 text-white shadow-xs" 
                     : "text-slate-600 hover:bg-cyan-50/40 hover:text-cyan-600"
                 }`}
@@ -31,9 +39,9 @@ const CreateFilter = ({ onPanelChange, activePanel }) => {
                 Filter
             </li>
             <li 
-                onClick={() => handlePanelClick("analysis")} 
+                onClick={() => handlePanelClick("/analysis")} 
                 className={`cursor-pointer transition-all duration-200 px-2.5 py-1 rounded-md text-xs ${
-                    highlightedPanel === "analysis" 
+                    getHighlightedPanel() === "analysis" 
                     ? "bg-cyan-600/50 text-white shadow-xs" 
                     : "text-slate-600 hover:bg-cyan-50/40 hover:text-cyan-600"
                 }`}
