@@ -11,9 +11,9 @@ export default function OrderTableRow({ orders, onDelete, onPatch }) {
   }
 
   return (
-    <div className="card">
+    <div className="card h-[600px] flex flex-col">
       {/* Table Header */}
-      <div className="table-header grid grid-cols-12 gap-2 px-3 py-2 border-b border-zinc-200 text-xs font-semibold text-zinc-600">
+      <div className="table-header grid grid-cols-12 gap-2 px-3 py-2 border-b border-zinc-200 text-xs font-semibold text-zinc-600 sticky top-0 bg-white">
         <div className="col-span-1">ID</div>
         <div className="col-span-2">Stock Ticker</div>
         <div className="col-span-1">Price</div>
@@ -25,13 +25,14 @@ export default function OrderTableRow({ orders, onDelete, onPatch }) {
       </div>
 
       {/* Table Rows */}
-      {orders.map((o) => (
-        <div
-          key={o.id}
-          className="table-row grid grid-cols-12 gap-2 px-3 py-2 text-sm border-b border-zinc-200"
+      <div className="overflow-y-auto flex-1">
+        {orders.map((o) => (
+          <div
+            key={o.id}
+            className="table-row grid grid-cols-12 gap-2 px-3 py-2 text-sm border-b border-zinc-200"
         >
           <div className="col-span-1 font-mono text-xs">{o.id}</div>
-          <div className="col-span-2 font-semibold">{o.stockTicker}</div>
+          <div className="col-span-2 font-semibold">{o.stockTicker.toUpperCase()}</div>
           <div className="col-span-1">{Number(o.price).toFixed(2)}</div>
           <div className="col-span-1">{o.volume}</div>
           <div className="col-span-1">{o.side}</div>
@@ -66,7 +67,7 @@ export default function OrderTableRow({ orders, onDelete, onPatch }) {
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }
-

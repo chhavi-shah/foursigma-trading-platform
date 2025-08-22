@@ -44,7 +44,7 @@ export default function Order({
                   <span className="text-xs text-slate-500">Stock Ticker</span>
                   <input
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
-                    placeholder="AAPL"
+                    placeholder="e.g. AAPL"
                     value={form.stockTicker}
                     onChange={(e) => setForm((s) => ({ ...s, stockTicker: e.target.value.slice(0, 8) }))}
                   />
@@ -71,19 +71,6 @@ export default function Order({
                     placeholder="10"
                     value={form.volume}
                     onChange={(e) => setForm((s) => ({ ...s, volume: e.target.value }))}
-                  />
-                </label>
-
-                <label className="grid gap-1">
-                  <span className="text-xs text-slate-500">Price</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
-                    placeholder="195.50"
-                    value={form.price}
-                    onChange={(e) => setForm((s) => ({ ...s, price: e.target.value }))}
                   />
                 </label>
 

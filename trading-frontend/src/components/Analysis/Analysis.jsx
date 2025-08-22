@@ -1,169 +1,498 @@
-import { AgGridReact } from 'ag-grid-react';
-import 'ag-grid-community/styles/ag-grid.css';
-import 'ag-grid-community/styles/ag-theme-alpine.css';
-import { useMemo } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, LineChart, CartesianGrid, YAxis, XAxis, Line } from 'recharts';
+import { useEffect, useMemo, useState } from "react";
+import { AgGridReact } from "ag-grid-react";
+import "ag-grid-community/styles/ag-grid.css";
+import "ag-grid-community/styles/ag-theme-alpine.css";
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  Legend,
+  LineChart,
+  CartesianGrid,
+  YAxis,
+  XAxis,
+  Line,
+} from "recharts";
 
-export default function Analysis({ orders }) {
-  // AG Grid configuration
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+
+export default function Analysis({ orders, flt, setFlt, panelOpen, setPanelOpen }) {
+  // State for selected order
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [historicalData, setHistoricalData] = useState([]);
+
+  // fetch market historical data every 15 minutes
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const res = await fetch("/api/market/historical-data");
+        const json = await res.json();
+        setHistoricalData(json);
+      } catch (err) {
+        console.error("Failed to fetch historical data", err);
+      }
+    }
+    
+    // Fetch immediately on mount
+    fetchData();
+    
+    // Set up interval to fetch every 15 minutes (900000 ms)
+    const intervalId = setInterval(fetchData, 900000);
+    
+    // Cleanup interval on unmount
+    return () => clearInterval(intervalId);
+  }, []);
+
+  // ====== GRID CONFIG ======
   const columnDefs = useMemo(() => [
-    { field: 'stockTicker', headerName: 'Stock' },
-    { field: 'price', headerName: 'Price', valueFormatter: params => Number(params.value).toFixed(2) },
-    { field: 'volume', headerName: 'Volume' },
-    { field: 'side', headerName: 'Side' },
-    { field: 'statusCode', headerName: 'Status' },
     { 
-      field: 'createdAt', 
+      field: 'id', 
+      headerName: 'Order ID',
+      width: 100
+    },
+    { 
+      field: 'stockTicker', 
+      headerName: 'Stock Ticker',
+      width: 120
+    },
+    { 
+      field: 'price', 
+      headerName: 'Price ($)', 
+      valueFormatter: p => `$${Number(p.value).toFixed(2)}`,
+      width: 120
+    },
+    { 
+      field: 'volume', 
+      headerName: 'Volume',
+      width: 100
+    },
+    { 
+      field: 'side', 
+      headerName: 'Side',
+      width: 80,
+      cellStyle: params => ({
+        color: params.value === 'BUY' ? '#059669' : '#DC2626',
+        fontWeight: 'bold'
+      })
+    },
+    { 
+      field: 'statusCode', 
+      headerName: 'Status',
+      width: 100,
+      valueFormatter: p => {
+        switch(p.value) {
+          case 0: return 'Open';
+          case 1: return 'Filled';
+          case 2: return 'Cancelled';
+          default: return 'Unknown';
+        }
+      },
+      cellStyle: params => ({
+        color: params.value === 0 ? '#D97706' : 
+               params.value === 1 ? '#059669' : '#DC2626',
+        fontWeight: 'bold'
+      })
+    },
+    {
+      field: 'totalValue',
+      headerName: 'Total Value ($)',
+      valueGetter: params => params.data.price * params.data.volume,
+      valueFormatter: p => `$${Number(p.value).toFixed(2)}`,
+      width: 140
+    },
+    {
+      field: 'createdAt',
       headerName: 'Created At',
-      valueFormatter: params => new Date(params.value).toLocaleString()
+      valueFormatter: p => (p.value ? new Date(p.value).toLocaleDateString() : ''),
+      width: 120
+    },
+    {
+      field: 'updatedAt',
+      headerName: 'Updated At',
+      valueFormatter: p => (p.value ? new Date(p.value).toLocaleDateString() : ''),
+      width: 120
     }
   ], []);
 
-  const defaultColDef = useMemo(() => ({
-    sortable: true,
-    filter: true,
+  const defaultColDef = useMemo(() => ({ 
+    sortable: true, 
+    filter: true, 
     resizable: true,
+    flex: 1
   }), []);
 
-  // Prepare data for pie chart
+  // ====== PIE DATA ======
   const pieChartData = useMemo(() => {
-    const stockCounts = orders.reduce((acc, order) => {
-      acc[order.stockTicker] = (acc[order.stockTicker] || 0) + 1;
+    const counts = orders.reduce((acc, o) => {
+      acc[o.stockTicker] = (acc[o.stockTicker] || 0) + 1;
       return acc;
     }, {});
-
-    return Object.entries(stockCounts).map(([name, value]) => ({
-      name,
-      value
-    }));
+    return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [orders]);
 
-  // Colors for pie chart
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+  // ====== PORTFOLIO SUMMARY ======
+  const portfolioSummary = useMemo(() => {
+    const summary = orders.reduce((acc, order) => {
+      const ticker = order.stockTicker;
+      
+      if (!acc[ticker]) {
+        acc[ticker] = {
+          ticker,
+          totalShares: 0,
+          totalValue: 0,
+          avgPrice: 0,
+          orders: 0,
+          lastPrice: 0
+        };
+      }
+      
+      if (order.side === 'BUY') {
+        acc[ticker].totalShares += order.volume;
+        acc[ticker].totalValue += (order.price * order.volume);
+      } else {
+        acc[ticker].totalShares -= order.volume;
+        acc[ticker].totalValue -= (order.price * order.volume);
+      }
+      
+      acc[ticker].orders += 1;
+      acc[ticker].lastPrice = order.price;
+      acc[ticker].avgPrice = acc[ticker].totalValue / acc[ticker].totalShares || 0;
+      
+      return acc;
+    }, {});
+    
+    return Object.values(summary).filter(stock => stock.totalShares > 0);
+  }, [orders]);
 
-  if (!orders.length) {
-    return (
-      <div className="card p-8 text-center text-sm text-zinc-500">
-        No orders yet. Create one on the right →
-      </div>
+  // Line chart data
+  const { chartData, tickers, xTicks } = useMemo(() => {
+    if (!historicalData.length) return { chartData: [], tickers: [], xTicks: [] };
+
+    // Group data by timestamp
+    const grouped = {};
+    historicalData.forEach((entry) => {
+      const ts = entry.timeStamp; // "20:38:25"
+      const symbol = entry.symbol.toUpperCase();
+      if (!grouped[ts]) grouped[ts] = { timeStamp: ts };
+      grouped[ts][symbol] = entry.price;
+    });
+
+    // Sort by HH:mm:ss
+    const sorted = Object.values(grouped).sort((a, b) => {
+      const toSeconds = (t) => {
+        const [h, m, s] = t.split(":").map(Number);
+        return h * 3600 + m * 60 + s;
+      };
+      return toSeconds(a.timeStamp) - toSeconds(b.timeStamp);
+    });
+
+    // Unique ticker list
+    const tickers = Array.from(
+      new Set(historicalData.map((d) => d.symbol.toUpperCase()))
     );
-  }
 
-  const lineChartData = [
-    {
-      name: 'Page A',
-      uv: 4000,
-      pv: 2400,
-      amt: 2400,
-    },
-    {
-      name: 'Page B',
-      uv: 3000,
-      pv: 1398,
-      amt: 2210,
-    },
-    {
-      name: 'Page C',
-      uv: 2000,
-      pv: 9800,
-      amt: 2290,
-    },
-    {
-      name: 'Page D',
-      uv: 2780,
-      pv: 3908,
-      amt: 2000,
-    },
-    {
-      name: 'Page E',
-      uv: 1890,
-      pv: 4800,
-      amt: 2181,
-    },
-    {
-      name: 'Page F',
-      uv: 2390,
-      pv: 3800,
-      amt: 2500,
-    },
-    {
-      name: 'Page G',
-      uv: 3490,
-      pv: 4300,
-      amt: 2100,
-    },
-  ];
+    // Pick ~20 evenly spaced ticks
+    const step = Math.max(1, Math.floor(sorted.length / 20));
+    const xTicks = sorted
+      .filter((_, i) => i % step === 0)
+      .map((d) => d.timeStamp);
+
+    return { chartData: sorted, tickers, xTicks };
+  }, [historicalData]);
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Pie Chart Card */}
-      <div className="card p-4">
-        <h2 className="text-2xl font-extrabold">Stock Distribution</h2>
-        <div className="w-full" style={{ height: "400px" }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={pieChartData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                outerRadius={150}
-                label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-              >
-                {pieChartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
+    <section className="space-y-5">
+      {/* Portfolio Summary Cards - Only Total Portfolio Value */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-md">
+          <h3 className="text-lg font-bold text-slate-700">Total Portfolio Value</h3>
+          <p className="text-2xl font-extrabold text-cyan-600">
+            ${portfolioSummary.reduce((sum, stock) => sum + stock.totalValue, 0).toFixed(2)}
+          </p>
         </div>
       </div>
 
-      {/* Grid Card */}
-      <div className="card p-4">
-        <h2 className="text-2xl font-extrabold">Order Details</h2>
-        <div className="ag-theme-alpine w-full h-[500px]">
-          <AgGridReact
-            rowData={orders}
-            columnDefs={columnDefs}
-            defaultColDef={defaultColDef}
-            animateRows={true}
-            enableRangeSelection={true}
-            pagination={true}
-          />
-        </div>
-      </div>
+      {/* main grid: charts/table + right filter panel */}
+      <div className={`grid gap-6 ${panelOpen ? "grid-cols-[1fr_360px]" : "grid-cols-1"}`}>
 
-      {/*line graph to show change in price of stocks*/}
-      <div className="card p-4">
-        <h2 className="text-2xl font-extrabold">Price Trends</h2>
-        <div className="w-full" style={{ height: "400px" }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              width={500}
-              height={300}
-              data={lineChartData}
-              margin={{
-                top: 5,
-                right: 30,
-                left: 20,
-                bottom: 5,
-              }}
-            >
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="pv" stroke="#8884d8" activeDot={{ r: 8 }} />
-              <Line type="monotone" dataKey="uv" stroke="#82ca9d" />
-            </LineChart>
-          </ResponsiveContainer>
+        {/* LEFT: Charts + Grid */}
+        <div className="flex flex-col gap-4">
+          {/* Pie Chart Card */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <h2 className="text-2xl font-extrabold">Stock Distribution</h2>
+            <div className="w-full" style={{ height: 400 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={pieChartData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={150}
+                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                  >
+                    {pieChartData.map((_, i) => (
+                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
           </div>
+
+          {/* Portfolio Holdings */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <h2 className="text-2xl font-extrabold">Current Holdings</h2>
+            <div className="overflow-x-auto mt-4">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="text-left p-3 font-bold">Stock</th>
+                    <th className="text-left p-3 font-bold">Shares</th>
+                    <th className="text-left p-3 font-bold">Avg Price</th>
+                    <th className="text-left p-3 font-bold">Last Price</th>
+                    <th className="text-left p-3 font-bold">Total Value</th>
+                    <th className="text-left p-3 font-bold">Orders</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {portfolioSummary.map((stock, index) => (
+                    <tr key={stock.ticker} className={index % 2 === 0 ? 'bg-slate-50' : ''}>
+                      <td className="p-3 font-semibold text-cyan-600">{stock.ticker}</td>
+                      <td className="p-3">{stock.totalShares}</td>
+                      <td className="p-3">${stock.avgPrice.toFixed(2)}</td>
+                      <td className="p-3">${stock.lastPrice.toFixed(2)}</td>
+                      <td className="p-3 font-semibold">${stock.totalValue.toFixed(2)}</td>
+                      <td className="p-3">{stock.orders}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Line Chart Card */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <h2 className="text-2xl font-extrabold">Price Watch (Past 15min)</h2>
+            <div className="w-full" style={{ height: 400 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={chartData}
+                  margin={{ top: 20, right: 30, bottom: 50, left: 50 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="timeStamp"
+                    ticks={xTicks}
+                    label={{
+                      value: "Time",
+                      position: "bottom",
+                      fontSize: 16,
+                    }}
+                  />
+                  <YAxis
+                    label={{
+                      value: "Price ($)",
+                      angle: -90,
+                      position: "left",
+                      offset: 10,
+                      fontSize: 16,
+                    }}
+                  />
+                  <Tooltip />
+                  <Legend verticalAlign="top" align="right" />
+                  {tickers.map((ticker, index) => (
+                    <Line
+                      key={ticker}
+                      type="monotone"
+                      dataKey={ticker}
+                      stroke={COLORS[index % COLORS.length]}
+                      dot={false}
+                      activeDot={{ r: 5 }}
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Selected Order Details */}
+          {selectedOrder && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+              <h2 className="text-2xl font-extrabold">Selected Order Details</h2>
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Order ID:</strong>
+                  <p className="text-lg font-semibold">{selectedOrder.id}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Stock Ticker:</strong>
+                  <p className="text-lg font-semibold text-cyan-600">{selectedOrder.stockTicker}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Price:</strong>
+                  <p className="text-lg font-semibold">${selectedOrder.price}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Volume:</strong>
+                  <p className="text-lg font-semibold">{selectedOrder.volume}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Side:</strong>
+                  <p className={`text-lg font-semibold ${selectedOrder.side === 'BUY' ? 'text-green-600' : 'text-red-600'}`}>
+                    {selectedOrder.side}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Status:</strong>
+                  <p className={`text-lg font-semibold ${
+                    selectedOrder.statusCode === 1 ? 'text-green-600' : 
+                    selectedOrder.statusCode === 2 ? 'text-red-600' : 'text-yellow-600'
+                  }`}>
+                    {selectedOrder.statusCode === 0 ? 'Open' : 
+                     selectedOrder.statusCode === 1 ? 'Filled' : 'Cancelled'}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Total Value:</strong>
+                  <p className="text-lg font-semibold">${(selectedOrder.price * selectedOrder.volume).toFixed(2)}</p>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg">
+                  <strong className="text-slate-600">Created:</strong>
+                  <p className="text-lg font-semibold">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT: Filter Panel */}
+        {panelOpen && (
+          <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-2xl font-extrabold">Filter</h3>
+              <button
+                type="button"
+                onClick={() => setPanelOpen(false)}
+                className="text-xl leading-none text-slate-400 hover:text-slate-600"
+                title="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            <form className="grid gap-3" onSubmit={(e) => e.preventDefault()}>
+              <label className="grid gap-1">
+                <span className="text-xs text-slate-500">Stock Ticker</span>
+                <input
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                  value={flt.ticker}
+                  onChange={(e) => setFlt(s => ({ ...s, ticker: e.target.value }))}
+                  placeholder="e.g. AAPL"
+                />
+              </label>
+
+              <label className="grid gap-1">
+                <span className="text-xs text-slate-500">Side</span>
+                <select
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                  value={flt.side}
+                  onChange={(e) => setFlt(s => ({ ...s, side: e.target.value }))}
+                >
+                  <option value="ANY">Any</option>
+                  <option value="BUY">BUY</option>
+                  <option value="SELL">SELL</option>
+                </select>
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1">
+                  <span className="text-xs text-slate-500">Quantity</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      className="rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                      value={flt.qtyOp}
+                      onChange={(e) => setFlt(s => ({ ...s, qtyOp: e.target.value }))}
+                    >
+                      <option>{"<"}</option><option>{"<="}</option><option>{"="}</option>
+                      <option>{">="}</option><option>{">"}</option>
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      className="rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                      value={flt.qty}
+                      onChange={(e) => setFlt(s => ({ ...s, qty: e.target.value }))}
+                    />
+                  </div>
+                </label>
+
+                <label className="grid gap-1">
+                  <span className="text-xs text-slate-500">Price</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      className="rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                      value={flt.priceOp}
+                      onChange={(e) => setFlt(s => ({ ...s, priceOp: e.target.value }))}
+                    >
+                      <option>{"<"}</option><option>{"<="}</option><option>{"="}</option>
+                      <option>{">="}</option><option>{">"}</option>
+                    </select>
+                    <input
+                      type="number"
+                      min="0" step="0.01"
+                      className="rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                      value={flt.price}
+                      onChange={(e) => setFlt(s => ({ ...s, price: e.target.value }))}
+                    />
+                  </div>
+                </label>
+              </div>
+
+              <label className="grid gap-1">
+                <span className="text-xs text-slate-500">Status</span>
+                <select
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                  value={flt.status}
+                  onChange={(e) => setFlt(s => ({ ...s, status: e.target.value }))}
+                >
+                  <option value="ANY">Any</option>
+                  <option value="0">Open</option>
+                  <option value="1">Filled</option>
+                  <option value="2">Cancelled</option>
+                </select>
+              </label>
+
+              <label className="grid gap-1">
+                <span className="text-xs text-slate-500">Time Range</span>
+                <select
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-cyan-200"
+                  value={flt.range}
+                  onChange={(e) => setFlt(s => ({ ...s, range: e.target.value }))}
+                >
+                  <option value="ALL">All</option>
+                  <option value="24H">Last 24 hours</option>
+                  <option value="7D">Last 7 days</option>
+                  <option value="30D">Last 30 days</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setFlt({ ticker:"", side:"ANY", qtyOp:">=", qty:"", priceOp:">=", price:"", status:"ANY", range:"ALL" })}
+                className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Reset Filters
+              </button>
+            </form>
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }
